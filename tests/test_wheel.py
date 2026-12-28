@@ -41,7 +41,7 @@ package.preload["Skin"]   = function() return { windowSkinChatMin = function() r
 package.preload["dxgui"]  = function() return { GetScreenSize = function() return 1920, 1080 end } end
 
 
--- ===== API Input simulada (como la del panel de controles) =====
+-- ===== Simulated Input API (like the controls panel's) =====
 local layers, stack, pending = {}, {}, {}
 local layerUp = {}
 Input = {
@@ -54,7 +54,7 @@ Input = {
   setTopLayer = function(n) table.insert(stack, n) end,
   getLayerStack = function() return stack end,
   getInputActions = function() local r = pending; pending = {}; return r end,
-  getDevices = function() return { "Mi Stick {123}", "Keyboard" } end,
+  getDevices = function() return { "My Stick {123}", "Keyboard" } end,
   getDeviceId = function(n) return n == "Keyboard" and 1 or 7 end,
   getJoystickDeviceTypeName = function() return "joystick" end,
 }
@@ -66,26 +66,26 @@ package.preload["Input.Utils"] = function() return {
 } end
 local function press(ev) table.insert(pending, { action = ev + 10000, deviceId = 7 }) end
 local handler
-local simT = 0   -- reloj simulado (segundos)
+local simT = 0   -- simulated clock (seconds)
 DCS = { getPlayerUnitType = function() return "F-16C_50" end,
         setUserCallbacks = function(h) handler = h end, getRealTime = function() return simT end }
 net = { log = function() end }
 
--- ===== Panel de radio simulado (misma semantica que Scripts/UI/RadioCommandDialogPanel) =====
+-- ===== Simulated radio panel (same semantics as Scripts/UI/RadioCommandDialogPanel) =====
 local bases = { items = {} }
 for i = 1, 10 do
   bases.items[i] = { name = (i == 3 and "[N/A] " or "") .. "Base" .. i .. " (4." .. i .. " Mhz)", submenu = { items = {
-    [3] = { name = "Solicito puesta en marcha de motores", command = "startup" .. i } } } }
+    [3] = { name = "Request startup of the engines", command = "startup" .. i } } } }
 end
 local tree = { items = {
   [5] = { name = "ATC", submenu = bases },
   [8] = { name = "Personal de tierra", submenu = { items = {
-    [1] = { name = "Rearmar y repostar", command = "rearm" },
-    [4] = { name = "Calzos", submenu = { items = { [1] = { name = "Poner", command = "chocks" } } } } } } },
+    [1] = { name = "Rearm and refuel", command = "rearm" },
+    [4] = { name = "Chocks", submenu = { items = { [1] = { name = "Place", command = "chocks" } } } } } } },
 } }
 local dialogDef = { items = {
-  [1] = { name = "Solicito rodaje",     command = "dlg_taxi" },
-  [3] = { name = "Aborto el despegue", command = "dlg_abort" },
+  [1] = { name = "Request taxi",     command = "dlg_taxi" },
+  [3] = { name = "Aborting takeoff", command = "dlg_abort" },
 } }
 
 local P = { shown = false }
@@ -95,8 +95,8 @@ local function makeElement(def, isDialog)
   local function texts()
     local t = {}
     for k, it in pairs(current().items) do t[k] = "F" .. k .. ". " .. it.name .. (it.submenu and "..." or "") end
-    if isDialog then t[11] = "F11. Menú principal" elseif #E.stack > 0 then t[11] = "F11. Previous Menu" end
-    t[12] = "F12. Salir"
+    if isDialog then t[11] = "F11. Main menu" elseif #E.stack > 0 then t[11] = "F11. Previous Menu" end
+    t[12] = "F12. Exit"
     return t
   end
   E.commandMenu = { getItem = function(self, k)
@@ -133,7 +133,7 @@ end
 local function realSelect(n) P.curDialogIt.element_.select(n) end
 P.selectMenuItem = realSelect
 
--- ===== Estados de Lua de DCS simulados =====
+-- ===== Simulated DCS Lua states =====
 local function mkenv()
   return { type = type, pcall = pcall, ipairs = ipairs, pairs = pairs, tostring = tostring,
            string = string, table = table, error = error, tonumber = tonumber,
@@ -149,7 +149,7 @@ end
 net.dostring_in = function(state, code)
   table.insert(calls, state)
   local env = envs[state]
-  if not env then return "estado desconocido", false end
+  if not env then return "unknown state", false end
   local f, err = loadstring(code)
   if not f then return "[syntax] " .. tostring(err), false end
   setfenv(f, env)
@@ -162,15 +162,15 @@ local function readLog()
   local f = assert(io.open(WD .. "Logs\\RadialComms.log", "r")); local s = f:read("*a"); f:close(); return s
 end
 local function open() hotkeys["Ctrl+Shift+q"]() end
-local function fresh() if window.cursor then open() end; open() end   -- rueda cerrada y reabierta en la raiz
+local function fresh() if window.cursor then open() end; open() end   -- wheel closed and reopened at the root
 
 local function balanced(msg)
-  assert(mouse.lock == mouse.unlock, (msg or "") .. " raton bloqueado: lock=" .. mouse.lock .. " unlock=" .. mouse.unlock)
-  assert(P.shown == false, (msg or "") .. " el menu nativo se quedo abierto")
+  assert(mouse.lock == mouse.unlock, (msg or "") .. " mouse locked: lock=" .. mouse.lock .. " unlock=" .. mouse.unlock)
+  assert(P.shown == false, (msg or "") .. " the native menu was left open")
 end
 local function fresh() if window.cursor then open() end; open() end
 local hit = function() return statics[#statics] end
-local function markKind(st)   -- "dot", "seg" o nil
+local function markKind(st)   -- "dot", "seg" or nil
   local ok, f = pcall(function() return st.skin.skinData.states.released[1].picture.file end)
   if not ok or type(f) ~= "string" then return nil end
   if f:find("gaze_dot", 1, true) then return "dot" end
@@ -184,7 +184,7 @@ local function sel(i)
   hit().cbs.up(hit(), 960 + 150 * math.cos(a), 551 + 150 * math.sin(a), 1)
 end
 local function center() hit().cbs.up(hit(), 965, 556, 1) end
-local function hover(i)   -- cursor sobre la cuña i (0 = centro)
+local function hover(i)   -- cursor over wedge i (0 = center)
   if i == 0 then hit().cbs.move(hit(), 965, 556); return end
   local a = math.rad(-90 + (i - 1) * 45)
   hit().cbs.move(hit(), 960 + 150 * math.cos(a), 551 + 150 * math.sin(a))
@@ -196,415 +196,415 @@ installPanel("gui")
 assert(loadfile(WD .. "Scripts/Hooks/RadialComms-hook.lua"))()
 handler.onSimulationFrame()
 handler.onMissionLoadEnd()
-assert(#buttons == 0, "no debe haber botones clasicos")
+assert(#buttons == 0, "there must be no classic buttons")
 open()
-assert(window.skin == "hidden-skin" or window.skin == "hidden-skin", "ventana sin marco")
-assert(lab(1):find("COM1") and lab(2):find("COM2") and lab(3):find("GROUND CREW") and lab(4):find("Herramientas"), "raiz")
-assert(lab(5) == "", "sector vacio")
+assert(window.skin == "hidden-skin" or window.skin == "hidden-skin", "window without frame")
+assert(lab(1):find("COM1") and lab(2):find("COM2") and lab(3):find("GROUND CREW") and lab(4):find("Tools"), "root")
+assert(lab(5) == "", "empty sector")
 
--- COM1: no debe mostrar "Personal de tierra"
+-- COM1: must not show "Personal de tierra" (ground crew, as DCS names it in Spanish)
 sel(1)
 assert(lab(1):find("ATC", 1, true), "COM1: " .. lab(1))
-for i = 1, 8 do assert(not lab(i):find("Personal de tierra", 1, true), "ground crew colado en COM1: " .. lab(i)) end
+for i = 1, 8 do assert(not lab(i):find("Personal de tierra", 1, true), "ground crew leaked into COM1: " .. lab(i)) end
 assert(P.comm == 38 and P.tx == 38)
-assert(findtxt("< COM1"), "centro con la radio")
+assert(findtxt("< COM1"), "center with the radio")
 balanced("c1")
 sel(1)   -- ATC
-assert(lab(1):find("Base1 4.1",1,true) and lab(3):find("Base4 4.4",1,true), "etiquetas: " .. lab(1) .. "|" .. lab(3))
-assert(lab(7):find("Base8 4.8",1,true) and lab(8):find("Mas", 1, true), "paginacion: " .. lab(7))
+assert(lab(1):find("Base1 4.1",1,true) and lab(3):find("Base4 4.4",1,true), "labels: " .. lab(1) .. "|" .. lab(3))
+assert(lab(7):find("Base8 4.8",1,true) and lab(8):find("More", 1, true), "paging: " .. lab(7))
 sel(8)
-assert(lab(1):find("Base9 4.9",1,true) and lab(2):find("Base10 4.10",1,true) and lab(3) == "", "pagina 2")
+assert(lab(1):find("Base9 4.9",1,true) and lab(2):find("Base10 4.10",1,true) and lab(3) == "", "page 2")
 sel(2)
-assert(window.text:find("OJO: radio en 251.000, estacion en 4.100", 1, true), "aviso: " .. window.text)
-assert(lab(1):find("puesta en marc", 1, true))
+assert(window.text:find("CAUTION: radio on 251.000, station on 4.100", 1, true), "notice: " .. window.text)
+assert(lab(1):find("startup of the", 1, true))
 sel(1)
-assert(executed[#executed] == "startup10@38", "ejecuto: " .. tostring(executed[#executed]))
+assert(executed[#executed] == "startup10@38", "ran: " .. tostring(executed[#executed]))
 assert(window.cursor == false)
 balanced("c1b")
 
 fresh(); sel(2)
 assert(P.comm == 39 and P.tx == 39, "COM2")
-for i = 1, 8 do assert(not lab(i):find("Personal de tierra", 1, true), "ground crew en COM2") end
+for i = 1, 8 do assert(not lab(i):find("Personal de tierra", 1, true), "ground crew in COM2") end
 balanced("c2")
 
--- GROUND CREW sigue viendolo todo
+-- GROUND CREW still sees everything
 fresh(); P.comm = nil; sel(3)
-assert(lab(1):find("Rearmar", 1, true) and lab(2):find("Calzos", 1, true), "ground: " .. lab(1))
+assert(lab(1):find("Rearm", 1, true) and lab(2):find("Chocks", 1, true), "ground: " .. lab(1))
 assert(P.comm == nil)
 sel(2); sel(1)
-assert(executed[#executed] == "chocks@nil", "calzos")
+assert(executed[#executed] == "chocks@nil", "chocks")
 balanced("g")
 
--- centro = atras
+-- center = back
 fresh(); sel(1); sel(1); center()
-assert(lab(1):find("ATC", 1, true), "atras: " .. lab(1))
-center(); assert(lab(1):find("COM1"), "atras a la raiz")
+assert(lab(1):find("ATC", 1, true), "back: " .. lab(1))
+center(); assert(lab(1):find("COM1"), "back to the root")
 fresh()
 balanced("back")
 
--- radio inexistente
+-- nonexistent radio
 fresh()
 local oldGD = envs.gui.GetDevice
 envs.gui.GetDevice = function() return nil end
 sel(1)
-assert(window.text:find("no encuentro la radio", 1, true), "sin radio: " .. window.text)
+assert(window.text:find("cannot find radio", 1, true), "no radio: " .. window.text)
 envs.gui.GetDevice = oldGD
 balanced("noradio")
 
--- Herramientas no tiene "Estilo"
+-- Tools has no "Style"
 fresh(); sel(4)
-for i = 1, 8 do assert(not lab(i):find("Estilo"), "Estilo no debe existir") end
--- colores y centro
+for i = 1, 8 do assert(not lab(i):find("Style"), "Style must not exist") end
+-- colors and center
 fresh()
 sel(2)
 assert(findtxt("< COM2"))
-assert(statics[1].skin.skinData.states.released[1].picture.file:find("wedge_green_1.png", 1, true), "COM2 verde")
+assert(statics[1].skin.skinData.states.released[1].picture.file:find("wedge_green_1.png", 1, true), "COM2 green")
 local sub; for _, st in ipairs(statics) do if st.text == "251.000" then sub = st end end
-assert(sub, "frecuencia en el centro")
+assert(sub, "frequency in the center")
 center()
-assert(findtxt("Cerrar"))
+assert(findtxt("Close"))
 assert(statics[1].skin.skinData.states.released[1].picture.file:find("wedge_blue_1.png", 1, true))
 
--- === Boton de joystick ===
+-- === Joystick button ===
 fresh(); sel(4)
 local function labidx(prefix) for i=1,8 do if lab(i):find(prefix,1,true) then return i end end end
-local li = labidx("Asignar boton")
-assert(li, "falta Asignar boton joystick")
+local li = labidx("Assign joystick")
+assert(li, "Assign joystick button is missing")
 sel(li)
-assert(window.text:find("Pulsa ahora un boton", 1, true), "aviso aprender: " .. window.text)
+assert(window.text:find("Press a joystick button now", 1, true), "learn notice: " .. window.text)
 assert(layers["RadialComms"] and layers["RadialComms"][100] == 10100 and layers["RadialComms"][101] == 10101)
 press(101); handler.onSimulationFrame()
-assert(window.text:find("Boton asignado: JOY_BTN2", 1, true), "asignado: " .. window.text)
-local lay = layers["RadialComms"]; assert(lay[101] == 10101 and lay[100] == nil, "capa con un solo boton")
+assert(window.text:find("Button assigned: JOY_BTN2", 1, true), "assigned: " .. window.text)
+local lay = layers["RadialComms"]; assert(lay[101] == 10101 and lay[100] == nil, "layer with a single button")
 local fh = io.open(WD .. "Config/RadialCommsJoystick.lua"); local saved = fh:read("*a"); fh:close()
-assert(saved:find("JOY_BTN2") and saved:find("Mi Stick"), saved)
--- === Gesto de un solo boton (spec 001, T5) ===
+assert(saved:find("JOY_BTN2") and saved:find("My Stick"), saved)
+-- === Single-button gesture (spec 001, T5) ===
 local function up(ev) table.insert(pending, { action = ev + 20000, deviceId = 7 }) end
 local function frame(dt) simT = simT + (dt or 0); handler.onSimulationFrame() end
-local function shortClick() press(101); frame(0); up(101); frame(0.3) end   -- pulsacion corta (0,3 s)
+local function shortClick() press(101); frame(0); up(101); frame(0.3) end   -- short press (0.3 s)
 if window.cursor then open() end
 assert(window.cursor == false)
--- RF-1: larga con la rueda cerrada abre al cumplirse el umbral, sin soltar
+-- RF-1: long press with the wheel closed opens it when the threshold is reached, without releasing
 frame(1); press(101); frame(0)
-assert(window.cursor == false, "solo pulsar no abre")
-frame(0.5); assert(window.cursor == false, "a medio umbral no abre")
-frame(0.6); assert(window.cursor == true, "la larga abre la rueda sin soltar")
-frame(2);   assert(window.cursor == true, "seguir pulsando no la cierra (una sola vez)")
--- RF-6: soltar tras la larga no hace clic (aunque el cursor este sobre COM1)
+assert(window.cursor == false, "just pressing does not open")
+frame(0.5); assert(window.cursor == false, "halfway to the threshold does not open")
+frame(0.6); assert(window.cursor == true, "the long press opens the wheel without releasing")
+frame(2);   assert(window.cursor == true, "keeping it pressed does not close it (only once)")
+-- RF-6: releasing after the long press does not click (even if the cursor is over COM1)
 hover(1); up(101); frame(0.1)
-assert(window.cursor == true and lab(1):find("COM1", 1, true) and not findtxt("< COM1"), "soltar tras la larga no hace clic")
--- RF-3: corta con la rueda abierta = clic en la cuña resaltada (4 = Herramientas)
+assert(window.cursor == true and lab(1):find("COM1", 1, true) and not findtxt("< COM1"), "releasing after the long press does not click")
+-- RF-3: short press with the wheel open = click on the highlighted wedge (4 = Tools)
 hover(4); shortClick()
-assert(labidx("Asignar boton"), "la corta entro en Herramientas")
--- RF-3: corta sobre el centro = atras
+assert(labidx("Assign joystick"), "the short press entered Tools")
+-- RF-3: short press on the center = back
 hover(0); shortClick()
-assert(lab(1):find("COM1", 1, true), "la corta sobre el centro vuelve atras")
--- RF-5: corta sobre una cuña sin opcion, o sin nada resaltado = no hace nada
+assert(lab(1):find("COM1", 1, true), "the short press on the center goes back")
+-- RF-5: short press on a wedge without an option, or with nothing highlighted = does nothing
 hover(5); shortClick()
-assert(window.cursor == true and lab(1):find("COM1", 1, true), "cuña vacia: nada")
+assert(window.cursor == true and lab(1):find("COM1", 1, true), "empty wedge: nothing")
 unhover(); shortClick()
-assert(window.cursor == true and lab(1):find("COM1", 1, true), "nada resaltado: nada")
--- RF-18: una pulsacion de 30 ms se descarta
+assert(window.cursor == true and lab(1):find("COM1", 1, true), "nothing highlighted: nothing")
+-- RF-18: a 30 ms press is discarded
 hover(4); press(101); frame(0); up(101); frame(0.03)
-assert(lab(1):find("COM1", 1, true), "30 ms no hace clic")
--- el centro en el menu principal cierra la rueda
+assert(lab(1):find("COM1", 1, true), "30 ms does not click")
+-- the center in the main menu closes the wheel
 hover(0); shortClick()
-assert(window.cursor == false, "la corta sobre el centro del menu principal cierra")
--- RF-4: corta con la rueda cerrada = nada
+assert(window.cursor == false, "the short press on the center of the main menu closes it")
+-- RF-4: short press with the wheel closed = nothing
 shortClick()
-assert(window.cursor == false, "corta con la rueda cerrada no hace nada")
--- RF-2 / RF-17: abierta con el atajo de teclado, la larga la cierra
+assert(window.cursor == false, "short press with the wheel closed does nothing")
+-- RF-2 / RF-17: opened with the keyboard shortcut, the long press closes it
 open(); assert(window.cursor == true)
-press(101); frame(0); frame(1); assert(window.cursor == false, "la larga cierra la rueda abierta con el teclado")
+press(101); frame(0); frame(1); assert(window.cursor == false, "the long press closes the wheel opened with the keyboard")
 up(101); frame(0.1)
--- no queda resaltado de la apertura anterior: la corta justo tras abrir no hace nada
+-- nothing stays highlighted from the previous opening: a short press right after opening does nothing
 open(); hover(4); open(); open()
 assert(window.cursor == true); shortClick()
-assert(window.cursor == true and lab(1):find("COM1", 1, true), "al reabrir no queda nada resaltado")
+assert(window.cursor == true and lab(1):find("COM1", 1, true), "nothing stays highlighted on reopening")
 open()
--- otros botones y otros mandos no hacen nada
-press(100); frame(0); frame(2); assert(window.cursor == false, "otros botones no hacen nada")
+-- other buttons and other controllers do nothing
+press(100); frame(0); frame(2); assert(window.cursor == false, "other buttons do nothing")
 table.insert(pending, { action = 10101, deviceId = 8 }); frame(0); frame(2)
-assert(window.cursor == false, "el mismo boton en otro mando no hace nada")
--- cambio de mision: la pulsacion en curso se descarta (no abre despues)
+assert(window.cursor == false, "the same button on another controller does nothing")
+-- mission change: the press in progress is discarded (does not open afterwards)
 press(101); frame(0); frame(0.5); handler.onMissionLoadEnd(); frame(2)
-assert(window.cursor == false, "mision cargada: la pulsacion en curso se descarta")
+assert(window.cursor == false, "mission loaded: the press in progress is discarded")
 up(101); frame(0.1)
--- parar la simulacion tambien
+-- stopping the simulation too
 press(101); frame(0); frame(0.5); handler.onSimulationStop(); frame(2)
-assert(window.cursor == false, "simulacion detenida: la pulsacion en curso se descarta")
+assert(window.cursor == false, "simulation stopped: the press in progress is discarded")
 up(101); frame(0.1); handler.onMissionLoadEnd()
-print("BOTON GESTO OK")
+print("BUTTON GESTURE OK")
 
--- === Cursor -> Pointer -> resaltado (spec 001, T6) ===
-local function hv(i) return statics[8 + i].visible end        -- resaltado de la cuña i
-local function hvc() return statics[18].visible end            -- resaltado del centro
-local function onlyHover(n)   -- solo la cuña n (o ninguna) esta resaltada; el centro no
-  for i = 1, 8 do assert((hv(i) == true) == (i == n), "resaltado de la cuña " .. i .. " con el cursor en " .. tostring(n)) end
-  assert(hvc() == false, "el centro no debe estar resaltado")
+-- === Cursor -> Pointer -> highlight (spec 001, T6) ===
+local function hv(i) return statics[8 + i].visible end        -- highlight of wedge i
+local function hvc() return statics[18].visible end            -- highlight of the center
+local function onlyHover(n)   -- only wedge n (or none) is highlighted; the center is not
+  for i = 1, 8 do assert((hv(i) == true) == (i == n), "highlight of wedge " .. i .. " with the cursor on " .. tostring(n)) end
+  assert(hvc() == false, "the center must not be highlighted")
 end
 fresh(); onlyHover(nil)
 hover(2); onlyHover(2)
 hover(3); onlyHover(3)
-hover(5); onlyHover(nil)           -- cuña sin opcion: no se resalta
+hover(5); onlyHover(nil)           -- wedge without an option: not highlighted
 hover(4); onlyHover(4)
-unhover(); onlyHover(nil)          -- el cursor sale de la rueda
-hover(0); assert(hvc() == true, "centro resaltado con el cursor en el centro")
+unhover(); onlyHover(nil)          -- the cursor leaves the wheel
+hover(0); assert(hvc() == true, "center highlighted with the cursor on the center")
 for i = 1, 8 do assert(hv(i) == false) end
--- cambio de nivel: el resaltado sigue lo que senala el cursor en el menu nuevo
+-- level change: the highlight follows what the cursor points at in the new menu
 hover(4); shortClick()
-assert(labidx("Asignar boton"), "entro en Herramientas")
-onlyHover(nil)                     -- el cursor sigue en 4, que en Herramientas esta vacia
+assert(labidx("Assign joystick"), "entered Tools")
+onlyHover(nil)                     -- the cursor is still on 4, which is empty in Tools
 hover(1); onlyHover(1)
 hover(0); assert(hvc() == true); shortClick()
-assert(lab(1):find("COM1", 1, true), "volvio al menu principal")
-assert(hvc() == true, "tras volver atras el cursor sigue en el centro y el centro sigue resaltado")
--- al reabrir la rueda no queda nada resaltado
+assert(lab(1):find("COM1", 1, true), "returned to the main menu")
+assert(hvc() == true, "after going back the cursor is still on the center and the center is still highlighted")
+-- nothing stays highlighted on reopening the wheel
 open(); open()
 onlyHover(nil)
 hover(2); open(); open()
 onlyHover(nil)
--- el clic de raton sigue ejecutando la misma cuña (RF-16)
-fresh(); sel(4); assert(labidx("Asignar boton"), "clic de raton en Herramientas")
-center(); assert(lab(1):find("COM1", 1, true), "clic de raton en el centro vuelve atras")
+-- the mouse click still runs the same wedge (RF-16)
+fresh(); sel(4); assert(labidx("Assign joystick"), "mouse click on Tools")
+center(); assert(lab(1):find("COM1", 1, true), "mouse click on the center goes back")
 fresh()
-print("CURSOR PUNTERO OK")
+print("CURSOR POINTER OK")
 
--- === Mirada -> Pointer (spec 001, T7) ===
-local cam = { yaw = 90, pitch = 0, hdg = 90, apitch = 0 }   -- camara y avion simulados (grados)
+-- === Gaze -> Pointer (spec 001, T7) ===
+local cam = { yaw = 90, pitch = 0, hdg = 90, apitch = 0 }   -- simulated camera and aircraft (degrees)
 Export = {
   LoGetCameraPosition = function()
-    local y, p = math.rad(cam.yaw), math.rad(cam.pitch)   -- x = norte, z = este, y = arriba
+    local y, p = math.rad(cam.yaw), math.rad(cam.pitch)   -- x = north, z = east, y = up
     return { x = { x = math.cos(p) * math.cos(y), y = math.sin(p), z = math.cos(p) * math.sin(y) }, p = { x = 0, y = 0, z = 0 } }
   end,
   LoGetSelfData = function() return { Heading = math.rad(cam.hdg), Pitch = math.rad(cam.apitch) } end,
   LoIsOwnshipExportAllowed = function() return true end,
 }
-local function look(yaw, pitch) cam.yaw, cam.pitch = 90 + yaw, pitch end        -- giro de la cabeza respecto al avion
+local function look(yaw, pitch) cam.yaw, cam.pitch = 90 + yaw, pitch end        -- head turn relative to the aircraft
 local function frames(n) for _ = 1, n do frame(0.1) end end
-local function openAt0() look(0, 0); cam.hdg, cam.apitch = 90, 0; fresh(); frames(3) end   -- abre y toma la referencia
+local function openAt0() look(0, 0); cam.hdg, cam.apitch = 90, 0; fresh(); frames(3) end   -- opens and takes the reference
 
 local mod = assert(io.open(WD .. "Scripts/RadialComms/RadialComms.lua", "r")); local modsrc = mod:read("*a"); mod:close()
-assert(not modsrc:find("headDwell", 1, true), "ya no existe la eleccion por tiempo de la mirada")
+assert(not modsrc:find("headDwell", 1, true), "choosing by gaze time no longer exists")
 
 if HEAD_ON then
-  -- sin mover la cabeza no se resalta nada (la referencia es donde se miraba al abrir)
+  -- without moving the head nothing is highlighted (the reference is where you were looking on opening)
   openAt0(); onlyHover(nil)
-  -- RF-8: girar a la derecha 15 grados resalta la cuña 3
+  -- RF-8: turning 15 degrees right highlights wedge 3
   look(15, 0); frames(15); onlyHover(3)
-  -- RF-9: mantener la mirada no ejecuta nada (ni tras mucho tiempo)
+  -- RF-9: holding the gaze runs nothing (not even after a long time)
   frames(60)
-  assert(window.cursor == true and lab(1):find("COM1", 1, true) and not findtxt("< "), "mantener la mirada no ejecuta ninguna cuña")
-  -- arriba 15 grados: cuña 1
+  assert(window.cursor == true and lab(1):find("COM1", 1, true) and not findtxt("< "), "holding the gaze does not run any wedge")
+  -- up 15 degrees: wedge 1
   look(0, 15); frames(15); onlyHover(1)
-  -- RF-21: volver a la zona muerta tras mirar una cuña con opcion resalta el centro
-  look(0, 0); frames(15); assert(hvc() == true, "centro resaltado al volver tras mirar una cuña")
+  -- RF-21: returning to the dead zone after looking at a wedge with an option highlights the center
+  look(0, 0); frames(15); assert(hvc() == true, "center highlighted on returning after looking at a wedge")
   for i = 1, 8 do assert(hv(i) == false) end
-  -- RF-22: al abrir, la zona muerta no resalta el centro
+  -- RF-22: on opening, the dead zone does not highlight the center
   openAt0(); frames(10); onlyHover(nil)
-  -- dentro de la zona muerta (5 grados) no se resalta nada
+  -- inside the dead zone (5 degrees) nothing is highlighted
   look(5, 0); frames(15); onlyHover(nil)
-  -- RNF-2: maniobrar con el avion no mueve la mirada (rumbo +30 y cabeceo +20 con la cabeza quieta)
+  -- RNF-2: maneuvering the aircraft does not move the gaze (heading +30 and pitch +20 with the head still)
   look(0, 0); cam.hdg, cam.apitch = 120, 20; cam.yaw, cam.pitch = 120, 20; frames(15)
   onlyHover(nil)
-  -- RF-7: manda el que cambio en ultimo lugar (cursor/mirada)
+  -- RF-7: whichever changed last wins (cursor/gaze)
   openAt0(); look(15, 0); frames(15); onlyHover(3)
   hover(2); onlyHover(2)
   look(0, 15); frames(15); onlyHover(1)
-  -- RF-3 con la mirada: una pulsacion corta clica la cuña resaltada por la cabeza (4 = Herramientas)
+  -- RF-3 with the gaze: a short press clicks the wedge highlighted by the head (4 = Tools)
   openAt0(); unhover(); look(15, -15); frames(15); onlyHover(4)
   shortClick()
-  assert(labidx("Asignar boton"), "la corta clica la cuña mirada")
-  -- cambio de nivel: seguir mirando la cuña elegida no arma el centro
-  frames(15); assert(hvc() == false, "al entrar en el submenu, mirar la misma cuña no resalta el centro")
-  -- mirar otra cuña (1 = Asignar...) y volver al centro lo arma; la corta vuelve atras
+  assert(labidx("Assign joystick"), "the short press clicks the wedge looked at")
+  -- level change: still looking at the chosen wedge does not arm the center
+  frames(15); assert(hvc() == false, "on entering the submenu, looking at the same wedge does not highlight the center")
+  -- looking at another wedge (1 = Assign...) and returning to the center arms it; the short press goes back
   look(0, 15); frames(15); onlyHover(1)
-  look(0, 0); frames(15); assert(hvc() == true, "centro armado en el submenu")
+  look(0, 0); frames(15); assert(hvc() == true, "center armed in the submenu")
   shortClick()
-  assert(lab(1):find("COM1", 1, true), "volver atras mirando al centro")
+  assert(lab(1):find("COM1", 1, true), "go back by looking at the center")
 else
-  -- RF-15: con la mirada desactivada solo cuenta el cursor
+  -- RF-15: with the gaze disabled only the cursor counts
   openAt0(); look(15, 0); frames(15); onlyHover(nil)
   hover(2); onlyHover(2)
   unhover(); onlyHover(nil)
 end
--- === Integracion completa (spec 001, T9) ===
-local function longPress() press(101); frame(0); frame(1.0) end          -- mantiene el boton 1 s (la larga actua al llegar)
+-- === Full integration (spec 001, T9) ===
+local function longPress() press(101); frame(0); frame(1.0) end          -- holds the button for 1 s (the long press acts on reaching it)
 local function release() up(101); frame(0.1) end
 if window.cursor then open() end
 look(0, 0); cam.hdg, cam.apitch = 90, 0; unhover()
 assert(window.cursor == false)
 if HEAD_ON then
-  -- Escenario A: solo cabeza y un boton. Abrir (larga) -> entrar en un submenu mirando y pulsando (corta)
-  -- -> volver atras mirando al centro y pulsando (corta) -> cerrar (larga).
-  longPress(); assert(window.cursor == true, "A: la larga abre la rueda")
-  release();   assert(window.cursor == true and lab(1):find("COM1", 1, true), "A: soltar tras la larga no hace clic")
-  frames(3)                                            -- la referencia de la mirada se toma al abrir
-  look(15, -15); frames(15); onlyHover(4)              -- mira Herramientas (abajo a la derecha)
-  shortClick(); assert(labidx("Asignar boton"), "A: la corta entra en Herramientas")
-  look(0, 15); frames(15); onlyHover(1)                -- mira otra cuña del submenu...
-  look(0, 0);  frames(15); assert(hvc() == true, "A: ...y al volver al centro este se resalta")
-  shortClick(); assert(lab(1):find("COM1", 1, true), "A: la corta vuelve atras")
-  look(0, 0); frames(5); assert(hvc() == false, "A: en la raiz, recien vuelto, el centro no queda resaltado (se desarma al cambiar de nivel)")
-  longPress(); assert(window.cursor == false, "A: la larga cierra la rueda")
-  release();   assert(window.cursor == false, "A: soltar tras cerrar no la reabre")
+  -- Scenario A: head and one button only. Open (long) -> enter a submenu by looking and pressing (short)
+  -- -> go back by looking at the center and pressing (short) -> close (long).
+  longPress(); assert(window.cursor == true, "A: the long press opens the wheel")
+  release();   assert(window.cursor == true and lab(1):find("COM1", 1, true), "A: releasing after the long press does not click")
+  frames(3)                                            -- the gaze reference is taken on opening
+  look(15, -15); frames(15); onlyHover(4)              -- looks at Tools (lower right)
+  shortClick(); assert(labidx("Assign joystick"), "A: the short press enters Tools")
+  look(0, 15); frames(15); onlyHover(1)                -- looks at another wedge of the submenu...
+  look(0, 0);  frames(15); assert(hvc() == true, "A: ...and on returning to the center it is highlighted")
+  shortClick(); assert(lab(1):find("COM1", 1, true), "A: the short press goes back")
+  look(0, 0); frames(5); assert(hvc() == false, "A: at the root, just returned, the center does not stay highlighted (it is disarmed on level change)")
+  longPress(); assert(window.cursor == false, "A: the long press closes the wheel")
+  release();   assert(window.cursor == false, "A: releasing after closing does not reopen it")
 
-  -- Escenario B: cursor y mirada discrepan; manda el ultimo que cambio y la corta clica ese
+  -- Scenario B: cursor and gaze disagree; the last one to change wins and the short press clicks that one
   look(0, 0); longPress(); release(); frames(3)
   assert(window.cursor == true)
-  look(15, 0); frames(15); onlyHover(3)                -- la mirada senala GROUND CREW
-  hover(4);    onlyHover(4)                            -- el cursor cambia despues: manda el cursor
-  shortClick(); assert(labidx("Asignar boton"), "B: la corta clica lo que senala el cursor (Herramientas), no la mirada")
-  look(15, 15); frames(15); onlyHover(2)               -- ahora cambia la mirada (cuña 2 del submenu): manda la mirada
-  hover(1);    onlyHover(1)                            -- y luego el cursor
-  hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "B: vuelve atras con el cursor")
-  longPress(); assert(window.cursor == false, "B: la larga cierra la rueda"); release()
+  look(15, 0); frames(15); onlyHover(3)                -- the gaze points at GROUND CREW
+  hover(4);    onlyHover(4)                            -- the cursor changes afterwards: the cursor wins
+  shortClick(); assert(labidx("Assign joystick"), "B: the short press clicks what the cursor points at (Tools), not the gaze")
+  look(15, 15); frames(15); onlyHover(2)               -- now the gaze changes (wedge 2 of the submenu): the gaze wins
+  hover(1);    onlyHover(1)                            -- and then the cursor
+  hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "B: goes back with the cursor")
+  longPress(); assert(window.cursor == false, "B: the long press closes the wheel"); release()
 else
-  -- Escenario A con solo cursor (mirada desactivada): mismo recorrido
-  longPress(); assert(window.cursor == true, "A: la larga abre la rueda")
-  release();   assert(window.cursor == true and lab(1):find("COM1", 1, true), "A: soltar tras la larga no hace clic")
-  hover(4); shortClick(); assert(labidx("Asignar boton"), "A: la corta entra en Herramientas")
-  hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "A: la corta vuelve atras")
-  longPress(); assert(window.cursor == false, "A: la larga cierra la rueda")
+  -- Scenario A with cursor only (gaze disabled): same route
+  longPress(); assert(window.cursor == true, "A: the long press opens the wheel")
+  release();   assert(window.cursor == true and lab(1):find("COM1", 1, true), "A: releasing after the long press does not click")
+  hover(4); shortClick(); assert(labidx("Assign joystick"), "A: the short press enters Tools")
+  hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "A: the short press goes back")
+  longPress(); assert(window.cursor == false, "A: the long press closes the wheel")
   release();   assert(window.cursor == false)
 end
-print("INTEGRACION OK")
+print("INTEGRATION OK")
 
--- === Marca de la mirada: punto + linea (spec 002, T4-T8) ===
-local R_OUT = 204                                   -- borde de la rueda (px)
+-- === Gaze mark: dot + line (spec 002, T4-T8) ===
+local R_OUT = 204                                   -- edge of the wheel (px)
 local dotW, segW = nil, {}
 for idx, st in ipairs(statics) do
   local k = markKind(st)
-  if k == "dot" then assert(not dotW, "un solo punto"); dotW = st; dotW.idx = idx
+  if k == "dot" then assert(not dotW, "only one dot"); dotW = st; dotW.idx = idx
   elseif k == "seg" then segW[#segW + 1] = st; st.idx = idx end
 end
-assert(dotW, "existe el widget del punto")
-assert(#segW >= 40, "existen los puntitos de la linea: " .. #segW)
--- RF-9: por encima de cuñas, resaltados y centro (1-18) y por debajo de los textos
-for _, st in ipairs(segW) do assert(st.idx > 18 and st.idx <= 18 + nmark(), "puntito entre el centro y los textos") end
-assert(dotW.idx > 18 and dotW.idx <= 18 + nmark(), "punto entre el centro y los textos")
-for _, st in ipairs(segW) do assert(dotW.idx > st.idx, "el punto va encima de la linea") end
-assert(lab(1) ~= nil, "los textos siguen localizables")
+assert(dotW, "the dot widget exists")
+assert(#segW >= 40, "the small dots of the line exist: " .. #segW)
+-- RF-9: above wedges, highlights and center (1-18) and below the texts
+for _, st in ipairs(segW) do assert(st.idx > 18 and st.idx <= 18 + nmark(), "small dot between the center and the texts") end
+assert(dotW.idx > 18 and dotW.idx <= 18 + nmark(), "dot between the center and the texts")
+for _, st in ipairs(segW) do assert(dotW.idx > st.idx, "the dot is above the line") end
+assert(lab(1) ~= nil, "the texts can still be located")
 local function pos(st) return st.bounds[1] + st.bounds[3] / 2 - 220, st.bounds[2] + st.bounds[4] / 2 - 242 end
 local function segsOn() local t = {}; for _, st in ipairs(segW) do if st.visible then t[#t + 1] = st end end; return t end
 local function noMark(msg) assert(dotW.visible == false and #segsOn() == 0, msg) end
 local function dotAt(x, y, tol, msg)
-  assert(dotW.visible == true, msg .. ": punto visible")
+  assert(dotW.visible == true, msg .. ": dot visible")
   local px, py = pos(dotW)
-  assert(math.abs(px - x) <= tol and math.abs(py - y) <= tol, msg .. string.format(": punto en (%.1f, %.1f), esperado (%.1f, %.1f)", px, py, x, y))
+  assert(math.abs(px - x) <= tol and math.abs(py - y) <= tol, msg .. string.format(": dot at (%.1f, %.1f), expected (%.1f, %.1f)", px, py, x, y))
 end
-local full = math.min(15, MARK_SCALE) / MARK_SCALE * R_OUT       -- distancia del punto mirando 15 grados
--- con la rueda cerrada, todo oculto (RF-12)
+local full = math.min(15, MARK_SCALE) / MARK_SCALE * R_OUT       -- distance of the dot when looking 15 degrees
+-- with the wheel closed, everything hidden (RF-12)
 if window.cursor then open() end
-noMark("rueda cerrada")
+noMark("wheel closed")
 
 if HEAD_ON and MARK_ON then
-  -- RF-7: al abrir, punto en el centro y sin linea
-  openAt0(); dotAt(0, 0, 1, "al abrir"); assert(#segsOn() == 0, "al abrir no hay linea")
-  -- RF-1..RF-5: mirar 15 grados a la derecha
-  look(15, 0); frames(15); dotAt(full, 0, 1, "15 grados a la derecha")
-  local on = segsOn(); assert(#on > 0, "fuera de la zona muerta hay linea")
+  -- RF-7: on opening, dot in the center and no line
+  openAt0(); dotAt(0, 0, 1, "on opening"); assert(#segsOn() == 0, "on opening there is no line")
+  -- RF-1..RF-5: look 15 degrees right
+  look(15, 0); frames(15); dotAt(full, 0, 1, "15 degrees right")
+  local on = segsOn(); assert(#on > 0, "outside the dead zone there is a line")
   for _, st in ipairs(on) do
     local x, y = pos(st)
-    assert(x > 0 and x <= full + 1 and math.abs(y) <= 1, "puntito entre el centro y el punto")
+    assert(x > 0 and x <= full + 1 and math.abs(y) <= 1, "small dot between the center and the dot")
   end
-  -- arriba y diagonal: direccion correcta (arriba = y negativa)
-  look(0, 15); frames(15); dotAt(0, -full, 1, "15 grados arriba")
-  look(-15, -15); frames(15); local dx, dy = pos(dotW); assert(dx < -10 and dy > 10, "diagonal abajo-izquierda")
-  -- RF-6: dentro de la zona muerta, punto si y linea no
-  look(5, 0); frames(15); dotAt(5 / MARK_SCALE * R_OUT, 0, 1, "5 grados"); assert(#segsOn() == 0, "en la zona muerta no hay linea")
-  look(0, 0); frames(15); dotAt(0, 0, 1, "de vuelta al centro"); assert(#segsOn() == 0)
-  -- RF-14: el cursor no mueve ni oculta la marca
-  hover(2); dotAt(0, 0, 1, "el cursor no mueve el punto"); assert(#segsOn() == 0, "el cursor no dibuja linea")
-  -- RF-10: con el cursor mandando la cuña resaltada, la marca sigue a la cabeza
+  -- up and diagonal: correct direction (up = negative y)
+  look(0, 15); frames(15); dotAt(0, -full, 1, "15 degrees up")
+  look(-15, -15); frames(15); local dx, dy = pos(dotW); assert(dx < -10 and dy > 10, "diagonal down-left")
+  -- RF-6: inside the dead zone, dot yes and line no
+  look(5, 0); frames(15); dotAt(5 / MARK_SCALE * R_OUT, 0, 1, "5 degrees"); assert(#segsOn() == 0, "in the dead zone there is no line")
+  look(0, 0); frames(15); dotAt(0, 0, 1, "back to the center"); assert(#segsOn() == 0)
+  -- RF-14: the cursor neither moves nor hides the mark
+  hover(2); dotAt(0, 0, 1, "the cursor does not move the dot"); assert(#segsOn() == 0, "the cursor does not draw a line")
+  -- RF-10: with the cursor controlling the highlighted wedge, the mark follows the head
   look(0, 15); frames(15); onlyHover(1)
-  hover(3); onlyHover(3); dotAt(0, -full, 1, "manda el cursor, la marca sigue a la cabeza"); assert(#segsOn() > 0)
+  hover(3); onlyHover(3); dotAt(0, -full, 1, "the cursor wins, the mark follows the head"); assert(#segsOn() > 0)
   unhover()
-  -- RF-13: al cambiar de nivel la marca sigue segun la cabeza
+  -- RF-13: on level change the mark keeps following the head
   openAt0(); look(15, -15); frames(15); onlyHover(4); shortClick()
-  assert(labidx("Asignar boton"), "entro en Herramientas")
-  frames(2); dx, dy = pos(dotW); assert(dotW.visible and dx > 10 and dy > 10 and #segsOn() > 0, "en el submenu la marca sigue donde mira la cabeza")
+  assert(labidx("Assign joystick"), "entered Tools")
+  frames(2); dx, dy = pos(dotW); assert(dotW.visible and dx > 10 and dy > 10 and #segsOn() > 0, "in the submenu the mark stays where the head is looking")
   look(0, 15); frames(15); look(0, 0); frames(15); shortClick()
-  assert(lab(1):find("COM1", 1, true), "volvio atras"); frames(2); dotAt(0, 0, 1, "tras volver atras")
-  -- RF-11 (T6): sin limite de muestreo y suavizado segun el tiempo, no segun los frames
+  assert(lab(1):find("COM1", 1, true), "went back"); frames(2); dotAt(0, 0, 1, "after going back")
+  -- RF-11 (T6): no sampling limit, and smoothing based on time, not on frames
   openAt0(); look(10, 0); frame(0.01)
-  dx = pos(dotW); assert(dx > 0, "el punto ya se mueve en el primer frame (sin esperar 0,05 s)")
+  dx = pos(dotW); assert(dx > 0, "the dot already moves on the first frame (without waiting 0.05 s)")
   openAt0(); look(10, 0); for _ = 1, 30 do frame(0.01) end; local x1 = pos(dotW)
   openAt0(); look(10, 0); for _ = 1, 3 do frame(0.1) end;   local x2 = pos(dotW)
   local target = 10 / MARK_SCALE * R_OUT
-  assert(math.abs(x1 - x2) <= 1.5, string.format("mismo avance en 0,3 s con frames de 0,01 y de 0,1 s: %.1f / %.1f", x1, x2))
-  assert(x1 > target * 0.5 and x1 < target - 2, "a los 0,3 s el suavizado aun no ha terminado: " .. x1)
-  -- RF-12 (T7): cerrar oculta todo (teclado, pulsacion larga y centro)
+  assert(math.abs(x1 - x2) <= 1.5, string.format("same progress in 0.3 s with frames of 0.01 and 0.1 s: %.1f / %.1f", x1, x2))
+  assert(x1 > target * 0.5 and x1 < target - 2, "at 0.3 s the smoothing has not finished yet: " .. x1)
+  -- RF-12 (T7): closing hides everything (keyboard, long press and center)
   openAt0(); look(15, 0); frames(15); assert(dotW.visible and #segsOn() > 0)
-  open(); noMark("cerrar con el teclado")
+  open(); noMark("close with the keyboard")
   openAt0(); look(15, 0); frames(15); press(101); frame(0); frame(1.0); up(101); frame(0.1)
-  assert(window.cursor == false); noMark("cerrar con la pulsacion larga")
-  openAt0(); look(15, 0); frames(15); center(); assert(window.cursor == false); noMark("cerrar con el centro")
-  -- al reabrir no queda la linea de antes
-  look(0, 0); fresh(); assert(#segsOn() == 0, "al reabrir no queda linea"); frames(3); dotAt(0, 0, 1, "al reabrir")
+  assert(window.cursor == false); noMark("close with the long press")
+  openAt0(); look(15, 0); frames(15); center(); assert(window.cursor == false); noMark("close with the center")
+  -- on reopening, the earlier line is gone
+  look(0, 0); fresh(); assert(#segsOn() == 0, "no line left on reopening"); frames(3); dotAt(0, 0, 1, "on reopening")
 else
-  -- RF-19 / mirada desactivada: nunca hay marca; lo demas igual
-  openAt0(); noMark("al abrir, sin marca")
-  look(15, 0); frames(15); noMark("mirando, sin marca")
-  hover(2); onlyHover(2); noMark("con el cursor, sin marca")
+  -- RF-19 / gaze disabled: there is never a mark; the rest is the same
+  openAt0(); noMark("on opening, no mark")
+  look(15, 0); frames(15); noMark("looking, no mark")
+  hover(2); onlyHover(2); noMark("with the cursor, no mark")
   unhover()
-  if HEAD_ON then look(0, 0); frames(15); look(15, 0); frames(15); onlyHover(3) end   -- la mirada sigue resaltando
-  open(); noMark("cerrada, sin marca")
+  if HEAD_ON then look(0, 0); frames(15); look(15, 0); frames(15); onlyHover(3) end   -- the gaze still highlights
+  open(); noMark("closed, no mark")
 end
--- RF-15: el clic de raton y la pulsacion corta ejecutan lo mismo que antes
-look(0, 0); fresh(); sel(4); assert(labidx("Asignar boton"), "clic de raton igual que antes")
-hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "pulsacion corta igual que antes")
-print("MARCA MIRADA OK")
+-- RF-15: the mouse click and the short press run the same as before
+look(0, 0); fresh(); sel(4); assert(labidx("Assign joystick"), "mouse click same as before")
+hover(0); shortClick(); assert(lab(1):find("COM1", 1, true), "short press same as before")
+print("GAZE MARK OK")
 
--- === Centro = atras en los submenus (spec 001, T11 / RF-23) ===
+-- === Center = back in submenus (spec 001, T11 / RF-23) ===
 if HEAD_ON then
-  -- con la cabeza: entrar en Herramientas y volver mirando directamente al centro
+  -- with the head: enter Tools and go back by looking straight at the center
   openAt0(); unhover(); look(15, -15); frames(15); onlyHover(4); shortClick()
-  assert(labidx("Asignar boton"), "entro en Herramientas")
-  look(0, 0); frames(15); assert(hvc() == true, "submenu: mirar al centro lo resalta sin mirar antes otra cuña")
-  shortClick(); assert(lab(1):find("COM1", 1, true), "la corta sobre el centro vuelve atras")
-  -- en el principal, recien vuelto, el centro no queda resaltado y otra corta no cierra la rueda
-  frames(5); assert(hvc() == false, "principal: el centro no queda resaltado")
-  shortClick(); assert(window.cursor == true and lab(1):find("COM1", 1, true), "una segunda corta seguida no cierra la rueda")
-  -- entrar con el raton mientras se mira al centro: el centro queda resaltado y la corta vuelve atras
-  openAt0(); frames(5); sel(4); assert(labidx("Asignar boton")); frames(2)
-  assert(hvc() == true, "submenu abierto con el raton: el centro queda resaltado por la mirada")
-  shortClick(); assert(lab(1):find("COM1", 1, true), "y la corta vuelve atras")
-  -- dos niveles (COM1 > ATC): mirar al centro y pulsar vuelve de uno en uno
-  openAt0(); look(0, 15); frames(15); onlyHover(1); shortClick(); assert(findtxt("< COM1"), "entro en COM1")
-  frames(15); shortClick(); assert(lab(1):find("Base", 1, true), "entro en ATC (sigue mirando la cuña 1)")
-  look(0, 0); frames(15); assert(hvc() == true); shortClick(); assert(lab(1):find("ATC", 1, true), "vuelve a COM1")
-  frames(5); assert(hvc() == true, "sigue en un submenu: el centro sigue resaltado"); shortClick()
-  assert(lab(1):find("COM1", 1, true) and not findtxt("< COM1"), "vuelve al principal")
+  assert(labidx("Assign joystick"), "entered Tools")
+  look(0, 0); frames(15); assert(hvc() == true, "submenu: looking at the center highlights it without looking at another wedge first")
+  shortClick(); assert(lab(1):find("COM1", 1, true), "the short press on the center goes back")
+  -- in the main menu, just returned, the center does not stay highlighted and another short press does not close the wheel
+  frames(5); assert(hvc() == false, "main: the center does not stay highlighted")
+  shortClick(); assert(window.cursor == true and lab(1):find("COM1", 1, true), "a second short press in a row does not close the wheel")
+  -- enter with the mouse while looking at the center: the center is highlighted and the short press goes back
+  openAt0(); frames(5); sel(4); assert(labidx("Assign joystick")); frames(2)
+  assert(hvc() == true, "submenu opened with the mouse: the center is highlighted by the gaze")
+  shortClick(); assert(lab(1):find("COM1", 1, true), "and the short press goes back")
+  -- two levels (COM1 > ATC): looking at the center and pressing goes back one at a time
+  openAt0(); look(0, 15); frames(15); onlyHover(1); shortClick(); assert(findtxt("< COM1"), "entered COM1")
+  frames(15); shortClick(); assert(lab(1):find("Base", 1, true), "entered ATC (still looking at wedge 1)")
+  look(0, 0); frames(15); assert(hvc() == true); shortClick(); assert(lab(1):find("ATC", 1, true), "returns to COM1")
+  frames(5); assert(hvc() == true, "still in a submenu: the center is still highlighted"); shortClick()
+  assert(lab(1):find("COM1", 1, true) and not findtxt("< COM1"), "returns to the main menu")
   frames(5); assert(hvc() == false and window.cursor == true)
-  balanced("centro-atras")
+  balanced("center-back")
 end
 fresh()
-print("CENTRO ATRAS OK")
+print("CENTER BACK OK")
 fresh(); Export = nil
-print("MIRADA PUNTERO OK")
--- DCS rehace la pila: se repone
+print("GAZE POINTER OK")
+-- DCS rebuilds the stack: it is put back
 stack = {}; layers = {}
 simT = simT + 10
 handler.onSimulationFrame()
-assert(layers["RadialComms"] and layers["RadialComms"][101], "capa repuesta")
--- borrar
-fresh(); sel(4); sel(labidx("Quitar boton"))
-assert(layers["RadialComms"] == nil, "capa borrada")
+assert(layers["RadialComms"] and layers["RadialComms"][101], "layer put back")
+-- clear
+fresh(); sel(4); sel(labidx("Clear joystick"))
+assert(layers["RadialComms"] == nil, "layer deleted")
 print("JOY OK")
 
--- ===== JoyButton (spec 001, T4): avisa de pulsar Y de soltar =====
+-- ===== JoyButton (spec 001, T4): reports press AND release =====
 do
   local J = dofile(WD .. "Scripts/RadialComms/JoyButton.lua")
   local savePath = WD .. "Config/RadialCommsJoystick_t4.lua"
-  local fh = io.open(savePath, "w"); fh:write('return { device = "Mi Stick {123}", button = "JOY_BTN2" }\n'); fh:close()
+  local fh = io.open(savePath, "w"); fh:write('return { device = "My Stick {123}", button = "JOY_BTN2" }\n'); fh:close()
   local logs = {}
   local j = J.new({ log = function(m) logs[#logs + 1] = m end, savePath = savePath })
   j.load(); j.reassert()
-  -- la capa registra pulsar (down) Y soltar (up), con codigos distintos
-  assert(layers["RadialComms"] and layers["RadialComms"][101] == 10101, "accion de pulsar")
-  assert(layerUp["RadialComms"][101] == 20101, "accion de soltar registrada")
-  assert(layerUp["RadialComms"][101] ~= layers["RadialComms"][101], "pulsar y soltar son acciones distintas")
+  -- the layer registers press (down) AND release (up), with different codes
+  assert(layers["RadialComms"] and layers["RadialComms"][101] == 10101, "press action")
+  assert(layerUp["RadialComms"][101] == 20101, "release action registered")
+  assert(layerUp["RadialComms"][101] ~= layers["RadialComms"][101], "press and release are different actions")
 
   local downs, ups = {}, {}
   local function onPress(t) downs[#downs + 1] = t end
@@ -613,349 +613,349 @@ do
   local function act(code, dev) table.insert(pending, { action = code, deviceId = dev or 7 }) end
 
   act(10101); poll(5.0)
-  assert(#downs == 1 and downs[1] == 5.0 and #ups == 0, "pulsar avisa con la hora")
+  assert(#downs == 1 and downs[1] == 5.0 and #ups == 0, "press reports the time")
   act(20101); poll(5.4)
-  assert(#downs == 1 and #ups == 1 and ups[1] == 5.4, "soltar avisa con la hora")
-  -- pulsar y soltar en el mismo frame: se respeta el orden
+  assert(#downs == 1 and #ups == 1 and ups[1] == 5.4, "release reports the time")
+  -- press and release in the same frame: the order is kept
   act(10101); act(20101); poll(6.0)
-  assert(#downs == 2 and #ups == 2, "pulsar y soltar en el mismo frame")
-  -- RNF-1: el mismo boton en OTRO mando no hace nada (ni pulsar ni soltar)
+  assert(#downs == 2 and #ups == 2, "press and release in the same frame")
+  -- RNF-1: the same button on ANOTHER controller does nothing (neither press nor release)
   act(10101, 8); act(20101, 8); poll(7.0)
-  assert(#downs == 2 and #ups == 2, "otro mando con el mismo numero de boton: nada")
-  -- otro boton del mismo mando: nada
+  assert(#downs == 2 and #ups == 2, "another controller with the same button number: nothing")
+  -- another button on the same controller: nothing
   act(10100); act(20100); poll(7.5)
-  assert(#downs == 2 and #ups == 2, "otro boton: nada")
-  -- sin onUp (uso antiguo) no falla
+  assert(#downs == 2 and #ups == 2, "another button: nothing")
+  -- without onUp (old usage) it does not fail
   act(20101); j.poll(8.0, onPress, function() end, function() end)
-  -- primera accion de soltar: queda en el log (riesgo R1: comprobar que DCS la entrega)
-  local sawUp = false; for _, m in ipairs(logs) do if m:find("soltar", 1, true) then sawUp = true end end
-  assert(sawUp, "se escribe en el log al recibir el primer 'soltar'")
+  -- first release action: recorded in the log (risk R1: check that DCS delivers it)
+  local sawUp = false; for _, m in ipairs(logs) do if m:find("release", 1, true) then sawUp = true end end
+  assert(sawUp, "the log is written on receiving the first 'release'")
 
-  -- el modo aprender sigue funcionando y la capa nueva tambien lleva 'soltar'
+  -- learn mode still works and the new layer also has 'release'
   local learned
   j.startLearn(9.0, 12)
-  assert(layers["RadialComms"][100] == 10100 and layers["RadialComms"][101] == 10101, "aprender: vigila los botones")
+  assert(layers["RadialComms"][100] == 10100 and layers["RadialComms"][101] == 10101, "learn: monitors the buttons")
   act(10100); j.poll(9.5, onPress, function(d, b) learned = b end, function() end, onUp)
-  assert(learned == "JOY_BTN1", "aprender: asigna el boton pulsado")
-  assert(layerUp["RadialComms"][100] == 20100, "tras aprender, la capa nueva registra 'soltar'")
+  assert(learned == "JOY_BTN1", "learn: assigns the pressed button")
+  assert(layerUp["RadialComms"][100] == 20100, "after learning, the new layer registers 'release'")
   j.clear()
   os.remove(savePath)
 end
-print("JOY SOLTAR OK")
+print("JOY RELEASE OK")
 
--- ===== Gesture (spec 001, T1): pulsacion larga / corta / rebote =====
+-- ===== Gesture (spec 001, T1): long press / short press / bounce =====
 local Gesture = dofile(WD .. "Scripts/RadialComms/Gesture.lua")
 do
   local g = Gesture.new({ longSec = 1.0 })
-  -- RF-1: larga con la rueda cerrada -> "toggle" al cumplirse el umbral, sin esperar a soltar
+  -- RF-1: long press with the wheel closed -> "toggle" when the threshold is reached, without waiting for release
   g.down(10.0)
-  assert(g.tick(10.5) == nil, "antes del umbral no pasa nada")
-  assert(g.tick(11.0) == "toggle", "al llegar al umbral abre/cierra")
-  assert(g.tick(11.5) == nil, "la larga dispara una sola vez aunque se siga pulsando")
-  assert(g.tick(30.0) == nil, "mantenida mucho tiempo: sigue siendo una sola vez")
-  -- RF-6: soltar tras la larga no da clic (con rueda abierta o cerrada)
-  assert(g.up(31.0, true) == nil, "soltar tras la larga: sin clic")
+  assert(g.tick(10.5) == nil, "before the threshold nothing happens")
+  assert(g.tick(11.0) == "toggle", "on reaching the threshold it opens/closes")
+  assert(g.tick(11.5) == nil, "the long press fires only once even if it stays pressed")
+  assert(g.tick(30.0) == nil, "held for a long time: still only once")
+  -- RF-6: releasing after the long press does not click (with the wheel open or closed)
+  assert(g.up(31.0, true) == nil, "release after the long press: no click")
   g.down(40.0); assert(g.tick(41.0) == "toggle"); assert(g.up(41.2, false) == nil)
 
-  -- RF-3: corta con la rueda abierta -> clic
-  g.down(50.0); assert(g.up(50.3, true) == "click", "corta con rueda abierta = clic")
-  -- RF-4: corta con la rueda cerrada -> nada
-  g.down(60.0); assert(g.up(60.3, false) == nil, "corta con rueda cerrada = nada")
+  -- RF-3: short press with the wheel open -> click
+  g.down(50.0); assert(g.up(50.3, true) == "click", "short press with wheel open = click")
+  -- RF-4: short press with the wheel closed -> nothing
+  g.down(60.0); assert(g.up(60.3, false) == nil, "short press with wheel closed = nothing")
 
-  -- RF-18: rebote (menos de 50 ms se descarta, 60 ms vale)
-  g.down(70.0); assert(g.up(70.03, true) == nil, "30 ms se descarta")
-  g.down(80.0); assert(g.up(80.06, true) == "click", "60 ms es una pulsacion valida")
+  -- RF-18: bounce (less than 50 ms is discarded, 60 ms is valid)
+  g.down(70.0); assert(g.up(70.03, true) == nil, "30 ms is discarded")
+  g.down(80.0); assert(g.up(80.06, true) == "click", "60 ms is a valid press")
 
-  -- suelta justo en el umbral (sin tick previo) cuenta como larga
-  g.down(90.0); assert(g.up(91.0, true) == "toggle", "suelta en el umbral = larga")
-  assert(g.tick(92.0) == nil, "tras soltar no queda nada pendiente")
+  -- released right at the threshold (with no tick before) counts as long
+  g.down(90.0); assert(g.up(91.0, true) == "toggle", "released at the threshold = long")
+  assert(g.tick(92.0) == nil, "after releasing nothing is left pending")
 
-  -- soltar sin haber pulsado
-  assert(g.up(100.0, true) == nil, "up sin down no hace nada")
+  -- release without having pressed
+  assert(g.up(100.0, true) == nil, "up without down does nothing")
 
-  -- una pulsacion nueva sustituye a otra perdida (se perdio el 'soltar')
+  -- a new press replaces a lost one (the 'release' was lost)
   g.down(110.0); g.down(115.0)
-  assert(g.tick(115.5) == nil, "la pulsacion nueva reinicia el tiempo")
+  assert(g.tick(115.5) == nil, "the new press restarts the time")
   assert(g.tick(116.0) == "toggle")
 
-  -- reset descarta la pulsacion en curso (cambio de mision/avion)
+  -- reset discards the press in progress (mission/aircraft change)
   g.down(120.0); g.reset()
-  assert(g.tick(125.0) == nil and g.up(125.1, true) == nil, "reset descarta la pulsacion")
+  assert(g.tick(125.0) == nil and g.up(125.1, true) == nil, "reset discards the press")
 
-  -- RF-12: umbral configurable
+  -- RF-12: configurable threshold
   local g2 = Gesture.new({ longSec = 0.5 })
-  g2.down(0); assert(g2.tick(0.4) == nil and g2.tick(0.5) == "toggle", "umbral 0,5 s")
+  g2.down(0); assert(g2.tick(0.4) == nil and g2.tick(0.5) == "toggle", "threshold 0.5 s")
 
-  -- RF-13: umbral invalido -> 1 s
+  -- RF-13: invalid threshold -> 1 s
   for _, bad in ipairs({ 0, -1, "x", false }) do
     local gb = Gesture.new({ longSec = bad })
-    gb.down(0); assert(gb.tick(0.9) == nil and gb.tick(1.0) == "toggle", "umbral invalido (" .. tostring(bad) .. ") usa 1 s")
+    gb.down(0); assert(gb.tick(0.9) == nil and gb.tick(1.0) == "toggle", "invalid threshold (" .. tostring(bad) .. ") uses 1 s")
   end
-  local gn = Gesture.new({}); gn.down(0); assert(gn.tick(0.9) == nil and gn.tick(1.0) == "toggle", "sin umbral usa 1 s")
-  local gz = Gesture.new(); gz.down(0); assert(gz.tick(1.0) == "toggle", "sin opciones usa 1 s")
+  local gn = Gesture.new({}); gn.down(0); assert(gn.tick(0.9) == nil and gn.tick(1.0) == "toggle", "without a threshold uses 1 s")
+  local gz = Gesture.new(); gz.down(0); assert(gz.tick(1.0) == "toggle", "without options uses 1 s")
 end
 print("GESTURE OK")
 
--- ===== Pointer (spec 001, T2): sectores de la mirada y arbitro cursor/mirada =====
+-- ===== Pointer (spec 001, T2): gaze sectors and cursor/gaze arbiter =====
 local Pointer = dofile(WD .. "Scripts/RadialComms/Pointer.lua")
 do
   local S = Pointer.sectorFromDelta
-  -- RF-8 / RF-10 / RF-19: zona muerta de 7 grados
-  assert(S(0, 0, 7) == nil and S(0, 6.99, 7) == nil and S(4, 4, 7) == nil, "dentro de la zona muerta: nil")
-  assert(S(0, 7, 7) == 1, "justo en el borde de la zona muerta ya cuenta")
-  -- 1 = arriba, sentido horario (yaw positivo = derecha, pitch positivo = arriba)
-  assert(S(0, 10, 7) == 1,  "arriba")
-  assert(S(10, 10, 7) == 2, "arriba-derecha")
-  assert(S(10, 0, 7) == 3,  "derecha")
-  assert(S(10, -10, 7) == 4, "abajo-derecha")
-  assert(S(0, -10, 7) == 5, "abajo")
-  assert(S(-10, -10, 7) == 6, "abajo-izquierda")
-  assert(S(-10, 0, 7) == 7, "izquierda")
-  assert(S(-10, 10, 7) == 8, "arriba-izquierda")
-  -- limites entre sectores (22,5 grados)
+  -- RF-8 / RF-10 / RF-19: dead zone of 7 degrees
+  assert(S(0, 0, 7) == nil and S(0, 6.99, 7) == nil and S(4, 4, 7) == nil, "inside the dead zone: nil")
+  assert(S(0, 7, 7) == 1, "right at the edge of the dead zone already counts")
+  -- 1 = up, clockwise (positive yaw = right, positive pitch = up)
+  assert(S(0, 10, 7) == 1,  "up")
+  assert(S(10, 10, 7) == 2, "up-right")
+  assert(S(10, 0, 7) == 3,  "right")
+  assert(S(10, -10, 7) == 4, "down-right")
+  assert(S(0, -10, 7) == 5, "down")
+  assert(S(-10, -10, 7) == 6, "down-left")
+  assert(S(-10, 0, 7) == 7, "left")
+  assert(S(-10, 10, 7) == 8, "up-left")
+  -- limits between sectors (22.5 degrees)
   local function pol(deg, r) local a = math.rad(deg); return r * math.sin(a), r * math.cos(a) end
-  local x, y = pol(22, 10);  assert(S(x, y, 7) == 1, "22 grados sigue en el sector 1")
-  x, y = pol(23, 10);        assert(S(x, y, 7) == 2, "23 grados ya es el sector 2")
-  x, y = pol(-22, 10);       assert(S(x, y, 7) == 1, "-22 grados sigue en el sector 1")
-  x, y = pol(-23, 10);       assert(S(x, y, 7) == 8, "-23 grados es el sector 8")
+  local x, y = pol(22, 10);  assert(S(x, y, 7) == 1, "22 degrees is still in sector 1")
+  x, y = pol(23, 10);        assert(S(x, y, 7) == 2, "23 degrees is already sector 2")
+  x, y = pol(-22, 10);       assert(S(x, y, 7) == 1, "-22 degrees is still in sector 1")
+  x, y = pol(-23, 10);       assert(S(x, y, 7) == 8, "-23 degrees is sector 8")
 
-  -- el puntero usa 7 grados por defecto (RF-19) y los configurados si son validos
+  -- the pointer uses 7 degrees by default (RF-19) and the configured ones if they are valid
   local p = Pointer.new({})
-  p.gaze(0, 6); assert(p.current() == nil, "6 grados: dentro de la zona muerta por defecto")
-  p.gaze(0, 8); assert(p.current() == 1, "8 grados: sector 1 con la zona muerta por defecto")
+  p.gaze(0, 6); assert(p.current() == nil, "6 degrees: inside the default dead zone")
+  p.gaze(0, 8); assert(p.current() == 1, "8 degrees: sector 1 with the default dead zone")
   local p10 = Pointer.new({ deadzone = 10 })
-  p10.gaze(0, 8); assert(p10.current() == nil, "zona muerta de 10 grados configurada")
+  p10.gaze(0, 8); assert(p10.current() == nil, "dead zone of 10 degrees configured")
   p10.gaze(0, 11); assert(p10.current() == 1)
-  -- RF-20: zona muerta invalida -> 7
+  -- RF-20: invalid dead zone -> 7
   for _, bad in ipairs({ 0, -3, "x", false }) do
     local pb = Pointer.new({ deadzone = bad })
-    pb.gaze(0, 6); assert(pb.current() == nil, "zona muerta invalida (" .. tostring(bad) .. ") usa 7: 6 grados dentro")
-    pb.gaze(0, 8); assert(pb.current() == 1, "zona muerta invalida (" .. tostring(bad) .. ") usa 7: 8 grados fuera")
+    pb.gaze(0, 6); assert(pb.current() == nil, "invalid dead zone (" .. tostring(bad) .. ") uses 7: 6 degrees inside")
+    pb.gaze(0, 8); assert(pb.current() == 1, "invalid dead zone (" .. tostring(bad) .. ") uses 7: 8 degrees outside")
   end
-  assert(Pointer.new().current() == nil, "sin opciones ni fuentes: nada resaltado")
+  assert(Pointer.new().current() == nil, "no options and no sources: nothing highlighted")
 
-  -- RF-7: manda la fuente que cambio en ultimo lugar
+  -- RF-7: the source that changed last wins
   local a = Pointer.new({})
-  a.mouse(3); assert(a.current() == 3, "solo cursor")
-  a.gaze(0, 10); assert(a.current() == 1, "la mirada cambio despues: manda la mirada")
-  a.mouse(5); assert(a.current() == 5, "el cursor cambio despues: manda el cursor")
+  a.mouse(3); assert(a.current() == 3, "cursor only")
+  a.gaze(0, 10); assert(a.current() == 1, "the gaze changed afterwards: the gaze wins")
+  a.mouse(5); assert(a.current() == 5, "the cursor changed afterwards: the cursor wins")
   a.gaze(0, 0); a.gaze(0, 10)
-  assert(a.current() == 1, "la mirada cambio en ultimo lugar")
-  a.mouse(5)  -- el cursor ya estaba en 5: repetir el valor no cuenta como cambio
-  assert(a.current() == 1, "repetir el mismo valor no cuenta como cambio: sigue mandando la mirada")
-  a.mouse(0); assert(a.current() == 0, "el cursor en el centro resalta el centro")
-  -- si la fuente mas reciente no senala nada, se usa la otra
-  -- (puntero sin cuñas con opcion: el centro no se arma, la zona muerta no senala nada; ver T3)
+  assert(a.current() == 1, "the gaze changed last")
+  a.mouse(5)  -- the cursor was already on 5: repeating the value does not count as a change
+  assert(a.current() == 1, "repeating the same value does not count as a change: the gaze still wins")
+  a.mouse(0); assert(a.current() == 0, "the cursor on the center highlights the center")
+  -- if the most recent source points at nothing, the other one is used
+  -- (pointer without wedges with an option: the center is not armed, the dead zone points at nothing; see T3)
   local f = Pointer.new({ hasItem = function() return false end })
   f.mouse(2); f.gaze(0, 10)
-  f.gaze(0, 0); assert(f.current() == 2, "la mirada vuelve a la zona muerta: vale el cursor")
-  f.mouse(nil); assert(f.current() == nil, "ninguna fuente senala nada")
+  f.gaze(0, 0); assert(f.current() == 2, "the gaze returns to the dead zone: the cursor counts")
+  f.mouse(nil); assert(f.current() == nil, "no source points at anything")
   f.mouse(4); f.mouse(nil); f.gaze(10, 0); assert(f.current() == 3)
   f.mouse(nil); f.gaze(0, 0); assert(f.current() == nil)
 
-  -- RF-15: sin llamar a gaze (mirada desactivada) solo cuenta el cursor
+  -- RF-15: without calling gaze (gaze disabled) only the cursor counts
   local c = Pointer.new({})
-  c.mouse(6); assert(c.current() == 6); c.mouse(nil); assert(c.current() == nil, "sin mirada: solo cursor")
+  c.mouse(6); assert(c.current() == 6); c.mouse(nil); assert(c.current() == nil, "no gaze: cursor only")
 end
 print("POINTER OK")
 
--- ===== Pointer (spec 001, T3): centro "armado" y reinicio por nivel de menu =====
+-- ===== Pointer (spec 001, T3): "armed" center and reset per menu level =====
 do
-  local items = { [1] = true, [2] = true, [3] = true, [4] = true }          -- cuñas con opcion
+  local items = { [1] = true, [2] = true, [3] = true, [4] = true }          -- wedges with an option
   local function has(s) return items[s] == true end
   local function new() return Pointer.new({ hasItem = has }) end
 
-  -- RF-22: al abrir, la mirada en la zona muerta no resalta el centro
+  -- RF-22: on opening, the gaze in the dead zone does not highlight the center
   local p = new()
-  p.gaze(0, 0); assert(p.current() == nil, "al abrir, el centro no se resalta con la mirada")
-  p.gaze(1, 2);  assert(p.current() == nil, "dentro de la zona muerta sigue sin resaltar")
+  p.gaze(0, 0); assert(p.current() == nil, "on opening, the center is not highlighted by the gaze")
+  p.gaze(1, 2);  assert(p.current() == nil, "inside the dead zone it is still not highlighted")
 
-  -- RF-21: tras mirar una cuña con opcion y volver a la zona muerta, se resalta el centro
+  -- RF-21: after looking at a wedge with an option and returning to the dead zone, the center is highlighted
   p.gaze(0, 10); assert(p.current() == 1)
-  p.gaze(0, 0);  assert(p.current() == 0, "tras mirar una cuña, la zona muerta resalta el centro")
-  p.gaze(10, 0); assert(p.current() == 3, "mirar otra cuña la resalta")
-  p.gaze(0, 0);  assert(p.current() == 0, "y volver al centro lo resalta de nuevo")
+  p.gaze(0, 0);  assert(p.current() == 0, "after looking at a wedge, the dead zone highlights the center")
+  p.gaze(10, 0); assert(p.current() == 3, "looking at another wedge highlights it")
+  p.gaze(0, 0);  assert(p.current() == 0, "and returning to the center highlights it again")
 
-  -- el centro de la mirada tambien se rige por "el ultimo que cambio"
-  p.mouse(2); assert(p.current() == 2, "el cursor cambio despues")
-  p.gaze(0, 0); assert(p.current() == 2, "la mirada sigue en el centro sin cambiar: manda el cursor")
-  p.mouse(nil); assert(p.current() == 0, "sin cursor vale el centro de la mirada")
+  -- the gaze center also follows "the last one to change"
+  p.mouse(2); assert(p.current() == 2, "the cursor changed afterwards")
+  p.gaze(0, 0); assert(p.current() == 2, "the gaze is still on the center without changing: the cursor wins")
+  p.mouse(nil); assert(p.current() == 0, "without a cursor the gaze center counts")
 
-  -- sin hasItem, toda cuña tiene opcion
+  -- without hasItem, every wedge has an option
   local q = Pointer.new({}); q.gaze(0, 10); q.gaze(0, 0)
-  assert(q.current() == 0, "sin hasItem se asume que toda cuña tiene opcion")
+  assert(q.current() == 0, "without hasItem every wedge is assumed to have an option")
 
-  -- mirar una cuña SIN opcion no arma el centro
+  -- looking at a wedge WITHOUT an option does not arm the center
   local r = new()
-  r.gaze(-10, -10); assert(r.current() == 6, "el puntero senala la cuña 6 aunque no tenga opcion")
-  r.gaze(0, 0);     assert(r.current() == nil, "una cuña sin opcion no arma el centro")
+  r.gaze(-10, -10); assert(r.current() == 6, "the pointer points at wedge 6 even though it has no option")
+  r.gaze(0, 0);     assert(r.current() == nil, "a wedge without an option does not arm the center")
 
-  -- reset: desarma
+  -- reset: disarms
   local s = new()
   s.gaze(0, 10); s.gaze(0, 0); assert(s.current() == 0)
-  s.reset(); assert(s.current() == nil, "tras reset el centro deja de resaltarse")
-  s.gaze(0, 0); assert(s.current() == nil, "y no se vuelve a resaltar hasta mirar una cuña")
-  s.gaze(0, 10); s.gaze(0, 0); assert(s.current() == 0, "mirando una cuña se arma otra vez")
+  s.reset(); assert(s.current() == nil, "after reset the center is no longer highlighted")
+  s.gaze(0, 0); assert(s.current() == nil, "and it is not highlighted again until a wedge is looked at")
+  s.gaze(0, 10); s.gaze(0, 0); assert(s.current() == 0, "looking at a wedge arms it again")
 
-  -- caso limite: entrar en un submenu con la mirada aun sobre la cuña elegida
+  -- edge case: entering a submenu with the gaze still on the chosen wedge
   local t = new()
   t.gaze(0, 10); assert(t.current() == 1)
-  t.reset()                                   -- se entra en el submenu; la mirada sigue en la cuña 1
-  assert(t.current() == 1, "la mirada sigue señalando la cuña 1 del submenu nuevo")
+  t.reset()                                   -- the submenu is entered; the gaze is still on wedge 1
+  assert(t.current() == 1, "the gaze still points at wedge 1 of the new submenu")
   t.gaze(0, 10); t.gaze(0, 10)
-  t.gaze(0, 0); assert(t.current() == nil, "la misma cuña de antes no arma el centro")
-  t.gaze(0, 10); t.gaze(0, 0); assert(t.current() == nil, "volver a la misma cuña tampoco")
+  t.gaze(0, 0); assert(t.current() == nil, "the same wedge as before does not arm the center")
+  t.gaze(0, 10); t.gaze(0, 0); assert(t.current() == nil, "returning to the same wedge does not either")
   t.gaze(10, 0); assert(t.current() == 3)
-  t.gaze(0, 0);  assert(t.current() == 0, "mirar OTRA cuña si arma el centro")
+  t.gaze(0, 0);  assert(t.current() == 0, "looking at ANOTHER wedge does arm the center")
 
-  -- reset no toca el cursor
+  -- reset does not touch the cursor
   local u = new(); u.mouse(4); u.reset()
-  assert(u.current() == 4, "reset no cambia el cursor")
+  assert(u.current() == 4, "reset does not change the cursor")
 
-  -- RF-9: el puntero no tiene ninguna operacion que elija una cuña por tiempo
+  -- RF-9: the pointer has no operation that chooses a wedge by time
   local api = {}
   for k in pairs(p) do api[#api + 1] = k end
   table.sort(api)
-  assert(table.concat(api, ",") == "current,gaze,mouse,reset", "API del puntero: " .. table.concat(api, ","))
+  assert(table.concat(api, ",") == "current,gaze,mouse,reset", "pointer API: " .. table.concat(api, ","))
 end
 
--- ===== Pointer (spec 001, T11 / RF-23): en un submenu el centro se resalta siempre =====
+-- ===== Pointer (spec 001, T11 / RF-23): in a submenu the center is always highlighted =====
 do
   local inSub = false
   local function new() return Pointer.new({ hasItem = function(s) return s <= 4 end, centerAlways = function() return inSub end }) end
-  -- menu principal: como antes (hay que mirar una cuña primero)
+  -- main menu: as before (a wedge must be looked at first)
   local p = new()
-  p.gaze(0, 0); assert(p.current() == nil, "principal: el centro no se resalta al abrir")
-  -- submenu: la zona muerta resalta el centro sin armar
+  p.gaze(0, 0); assert(p.current() == nil, "main: the center is not highlighted on opening")
+  -- submenu: the dead zone highlights the center without arming
   inSub = true
   local q = new()
-  q.gaze(0, 0); assert(q.current() == 0, "submenu: la zona muerta resalta el centro")
+  q.gaze(0, 0); assert(q.current() == 0, "submenu: the dead zone highlights the center")
   q.gaze(0, 10); assert(q.current() == 1); q.gaze(0, 0); assert(q.current() == 0)
-  -- entrar en un submenu mirando la cuña elegida y volver al centro: se resalta
+  -- enter a submenu looking at the chosen wedge and return to the center: it is highlighted
   inSub = false
   local r = new()
   r.gaze(0, 10); assert(r.current() == 1)
   inSub = true; r.reset()
-  assert(r.current() == 1, "sigue mirando la cuña")
-  r.gaze(0, 0); assert(r.current() == 0, "submenu: al volver a la zona muerta se resalta el centro sin mirar otra cuña")
-  -- cambiar a un submenu con la mirada ya en la zona muerta: el centro queda resaltado tras el reset
+  assert(r.current() == 1, "still looking at the wedge")
+  r.gaze(0, 0); assert(r.current() == 0, "submenu: on returning to the dead zone the center is highlighted without looking at another wedge")
+  -- change to a submenu with the gaze already in the dead zone: the center is highlighted after the reset
   inSub = false
   local t = new()
   t.gaze(0, 0); assert(t.current() == nil)
-  inSub = true; t.reset(); assert(t.current() == 0, "submenu: tras cambiar de nivel mirando al centro, queda resaltado")
-  -- volver al principal mirando al centro: se desarma
-  inSub = false; t.reset(); assert(t.current() == nil, "principal: recien vuelto, el centro no queda resaltado")
+  inSub = true; t.reset(); assert(t.current() == 0, "submenu: after a level change while looking at the center, it is highlighted")
+  -- return to the main menu looking at the center: it is disarmed
+  inSub = false; t.reset(); assert(t.current() == nil, "main: just returned, the center does not stay highlighted")
   t.gaze(0, 0); assert(t.current() == nil)
-  -- sin datos de mirada, el reset en un submenu no inventa el centro
+  -- without gaze data, the reset in a submenu does not make up the center
   inSub = true
   local u = new(); u.mouse(2); u.reset(); assert(u.current() == 2)
-  u.mouse(nil); assert(u.current() == nil, "sin mirada no hay centro aunque sea un submenu")
-  -- el cursor sigue mandando si cambio el ultimo
+  u.mouse(nil); assert(u.current() == nil, "without gaze there is no center even in a submenu")
+  -- the cursor still wins if it changed last
   local v = new(); v.gaze(0, 0); v.mouse(3); assert(v.current() == 3); v.mouse(nil); assert(v.current() == 0)
 end
 print("POINTER SUBMENU OK")
-print("POINTER CENTRO OK")
+print("POINTER CENTER OK")
 
--- ===== GazeMark (spec 002, T1): posicion del punto y si hay linea =====
+-- ===== GazeMark (spec 002, T1): position of the dot and whether there is a line =====
 local GazeMark = dofile(WD .. "Scripts/RadialComms/GazeMark.lua")
 do
   local function near(a, b) return math.abs(a - b) < 1e-6 end
   local m = GazeMark.new({ scale = 15, deadzone = 7, radius = 220 })
-  -- giro 0: punto en el centro, sin linea
+  -- turn 0: dot in the center, no line
   local x, y, line = m.compute(0, 0)
-  assert(x == 0 and y == 0 and line == false, "giro 0: centro y sin linea")
-  -- direcciones (en pantalla, arriba = y negativa)
-  x, y = m.compute(0, 7.5);   assert(near(x, 0) and near(y, -110), "arriba, mitad del radio")
-  x, y = m.compute(7.5, 0);   assert(near(x, 110) and near(y, 0), "derecha, mitad del radio")
-  x, y = m.compute(0, -7.5);  assert(near(x, 0) and near(y, 110), "abajo")
-  x, y = m.compute(-7.5, 0);  assert(near(x, -110) and near(y, 0), "izquierda")
-  x, y = m.compute(3, 4);     assert(near(x, 3 / 15 * 220) and near(y, -4 / 15 * 220), "diagonal proporcional (giro 5)")
-  x, y = m.compute(-3, -4);   assert(x < 0 and y > 0, "diagonal abajo-izquierda")
-  -- RF-3: al llegar a la escala, en el borde
-  x, y = m.compute(15, 0);    assert(near(x, 220) and near(y, 0), "15 grados: en el borde")
-  -- RF-4: mas alla de la escala no pasa del borde
-  x, y = m.compute(40, 0);    assert(near(x, 220) and near(y, 0), "40 grados: sigue en el borde")
-  x, y = m.compute(30, 40);   assert(near(math.sqrt(x * x + y * y), 220), "diagonal grande: en el borde")
-  assert(near(x, 220 * 0.6) and near(y, -220 * 0.8), "diagonal grande: conserva la direccion")
-  -- RF-5 / RF-6: linea solo con giro >= zona muerta
-  local _, _, l1 = m.compute(0, 6.9); assert(l1 == false, "6,9 grados: sin linea")
-  local _, _, l2 = m.compute(0, 7);   assert(l2 == true, "7 grados: con linea")
-  local _, _, l3 = m.compute(5, 5);   assert(l3 == true, "diagonal de 7,07 grados: con linea")
-  local _, _, l4 = m.compute(4, 4);   assert(l4 == false, "diagonal de 5,66 grados: sin linea")
-  -- RF-18: escala invalida -> 15; zona muerta invalida -> 7
+  assert(x == 0 and y == 0 and line == false, "turn 0: center and no line")
+  -- directions (on screen, up = negative y)
+  x, y = m.compute(0, 7.5);   assert(near(x, 0) and near(y, -110), "up, half the radius")
+  x, y = m.compute(7.5, 0);   assert(near(x, 110) and near(y, 0), "right, half the radius")
+  x, y = m.compute(0, -7.5);  assert(near(x, 0) and near(y, 110), "down")
+  x, y = m.compute(-7.5, 0);  assert(near(x, -110) and near(y, 0), "left")
+  x, y = m.compute(3, 4);     assert(near(x, 3 / 15 * 220) and near(y, -4 / 15 * 220), "proportional diagonal (turn 5)")
+  x, y = m.compute(-3, -4);   assert(x < 0 and y > 0, "diagonal down-left")
+  -- RF-3: on reaching the scale, at the edge
+  x, y = m.compute(15, 0);    assert(near(x, 220) and near(y, 0), "15 degrees: at the edge")
+  -- RF-4: beyond the scale it does not go past the edge
+  x, y = m.compute(40, 0);    assert(near(x, 220) and near(y, 0), "40 degrees: still at the edge")
+  x, y = m.compute(30, 40);   assert(near(math.sqrt(x * x + y * y), 220), "large diagonal: at the edge")
+  assert(near(x, 220 * 0.6) and near(y, -220 * 0.8), "large diagonal: keeps the direction")
+  -- RF-5 / RF-6: line only with turn >= dead zone
+  local _, _, l1 = m.compute(0, 6.9); assert(l1 == false, "6.9 degrees: no line")
+  local _, _, l2 = m.compute(0, 7);   assert(l2 == true, "7 degrees: with line")
+  local _, _, l3 = m.compute(5, 5);   assert(l3 == true, "diagonal of 7.07 degrees: with line")
+  local _, _, l4 = m.compute(4, 4);   assert(l4 == false, "diagonal of 5.66 degrees: no line")
+  -- RF-18: invalid scale -> 15; invalid dead zone -> 7
   for _, bad in ipairs({ 0, -5, "x", false }) do
     local mb = GazeMark.new({ scale = bad, deadzone = bad, radius = 220 })
-    local bx = mb.compute(7.5, 0); assert(near(bx, 110), "escala invalida (" .. tostring(bad) .. ") usa 15")
+    local bx = mb.compute(7.5, 0); assert(near(bx, 110), "invalid scale (" .. tostring(bad) .. ") uses 15")
     local _, _, a = mb.compute(0, 6.9); local _, _, b = mb.compute(0, 7)
-    assert(a == false and b == true, "zona muerta invalida (" .. tostring(bad) .. ") usa 7")
+    assert(a == false and b == true, "invalid dead zone (" .. tostring(bad) .. ") uses 7")
   end
   local md = GazeMark.new({ radius = 100 })
-  x = md.compute(15, 0); assert(near(x, 100), "sin escala usa 15; radio configurable")
-  -- escala configurable
+  x = md.compute(15, 0); assert(near(x, 100), "without a scale uses 15; configurable radius")
+  -- configurable scale
   local m30 = GazeMark.new({ scale = 30, radius = 220 })
-  x = m30.compute(15, 0); assert(near(x, 110), "escala 30: 15 grados es la mitad del radio")
+  x = m30.compute(15, 0); assert(near(x, 110), "scale 30: 15 degrees is half the radius")
 end
 print("GAZEMARK OK")
 
--- ===== GazeMark (spec 002, T2): puntitos de la linea =====
+-- ===== GazeMark (spec 002, T2): small dots of the line =====
 do
   local function near(a, b) return math.abs(a - b) < 1e-6 end
-  -- punto en el centro: sin puntitos
-  assert(#GazeMark.segments(0, 0, 50, 4) == 0, "punto en el centro: lista vacia")
-  -- hacia la derecha, punto a 100 px: puntitos cada 4 px en linea recta, sin pasarse del punto
+  -- dot in the center: no small dots
+  assert(#GazeMark.segments(0, 0, 50, 4) == 0, "dot in the center: empty list")
+  -- to the right, dot at 100 px: small dots every 4 px in a straight line, without passing the dot
   local seg = GazeMark.segments(100, 0, 50, 4)
-  assert(#seg > 0 and #seg <= 50, "hay puntitos y no mas de n")
+  assert(#seg > 0 and #seg <= 50, "there are small dots and no more than n")
   for i, q in ipairs(seg) do
-    assert(near(q.y, 0) and near(q.x, 4 * i), "puntito " .. i .. " a " .. (4 * i) .. " px en la recta")
-    assert(q.x <= 100, "ningun puntito mas lejos que el punto")
+    assert(near(q.y, 0) and near(q.x, 4 * i), "small dot " .. i .. " a " .. (4 * i) .. " px on the line")
+    assert(q.x <= 100, "no small dot farther than the dot")
   end
-  assert(seg[#seg].x > 100 - 8, "la linea llega hasta cerca del punto")
-  -- en diagonal: todos sobre la recta y dentro
-  seg = GazeMark.segments(-60, 80, 50, 4)          -- distancia 100
+  assert(seg[#seg].x > 100 - 8, "the line reaches close to the dot")
+  -- diagonally: all on the line and inside
+  seg = GazeMark.segments(-60, 80, 50, 4)          -- distance 100
   for i, q in ipairs(seg) do
     local d = math.sqrt(q.x * q.x + q.y * q.y)
-    assert(near(d, 4 * i) and d <= 100, "diagonal: distancia del puntito " .. i)
-    assert(near(q.x / d, -0.6) and near(q.y / d, 0.8), "diagonal: misma direccion que el punto")
+    assert(near(d, 4 * i) and d <= 100, "diagonal: distance of small dot " .. i)
+    assert(near(q.x / d, -0.6) and near(q.y / d, 0.8), "diagonal: same direction as the dot")
   end
-  -- nunca mas de n
+  -- never more than n
   seg = GazeMark.segments(204, 0, 10, 4)
-  assert(#seg == 10, "tope de n puntitos")
-  -- punto muy cerca del centro: ninguno
-  assert(#GazeMark.segments(3, 0, 50, 4) == 0, "punto a 3 px: no cabe ningun puntito")
+  assert(#seg == 10, "limit of n small dots")
+  -- dot very close to the center: none
+  assert(#GazeMark.segments(3, 0, 50, 4) == 0, "dot at 3 px: no small dot fits")
 end
-print("GAZEMARK LINEA OK")
+print("GAZEMARK LINE OK")
 print("WEDGE ONLY DYNAMIC TEST OK")
 '''
 import re
 
 
-# --- el archivo de configuracion real lleva las opciones nuevas (spec 001, T8)
+# --- the real config file has the new options (spec 001, T8)
 real_cfg = open(f"{src_root}/Config/RadialCommsConfig.lua", encoding="utf-8").read()
 for key, val in (("longPressSeconds", "1.0"), ("headDeadzone", "7"), ("headSelect", "true"), ("headMark", "true"), ("headMarkScale", "15")):
-    assert re.search(key + r"\s*=\s*" + re.escape(val) + r"\b", real_cfg), "falta " + key + " = " + val + " en Config/RadialCommsConfig.lua"
-assert "headDwell" not in real_cfg, "Config/RadialCommsConfig.lua no debe llevar headDwell"
-CLAVES_NUEVAS = ("longPressSeconds", "headDeadzone", "headSelect", "headMark", "headMarkScale")
+    assert re.search(key + r"\s*=\s*" + re.escape(val) + r"\b", real_cfg), "missing " + key + " = " + val + " in Config/RadialCommsConfig.lua"
+assert "headDwell" not in real_cfg, "Config/RadialCommsConfig.lua must not contain headDwell"
+NEW_KEYS = ("longPressSeconds", "headDeadzone", "headSelect", "headMark", "headMarkScale")
 
 
 def setkey(cfg, key, val):
-    # cambia el valor de una clave de la config, o la añade si no esta
+    # changes the value of a config key, or adds it if it is missing
     pat = r"(?m)^([ \t]*)" + key + r"[ \t]*=[ \t]*[^,\n]*"
     if re.search(pat, cfg):
         return re.sub(pat, lambda m: m.group(1) + key + " = " + val, cfg)
     return cfg.replace("return {", "return {\n    " + key + " = " + val + ",", 1)
 
 
-def run(head_on, antigua=False, mark=True, scale=15):
-    # carpeta de escritura temporal con la config de la prueba (mirada y marca activadas o no).
-    # antigua=True: config de una version anterior (sin las claves nuevas y con headDwell): deben valer los
-    # valores por defecto del modulo.
+def run(head_on, old_config=False, mark=True, scale=15):
+    # temporary write folder with the test's config (gaze and mark enabled or not).
+    # old_config=True: config from an earlier version (without the new keys and with headDwell): the module's
+    # default values must apply.
     wd = tempfile.mkdtemp(prefix="dcs_writedir_") + "/"
     shutil.copytree(f"{src_root}/Config", wd + "Config")
     shutil.copytree(f"{src_root}/Scripts", wd + "Scripts")
     cfgp = wd + "Config/RadialCommsConfig.lua"
     cfg = open(cfgp, encoding="utf-8").read()
-    if antigua:
-        for key in CLAVES_NUEVAS:
+    if old_config:
+        for key in NEW_KEYS:
             cfg = re.sub(r"(?m)^[ \t]*" + key + r"[ \t]*=.*$", "", cfg)
         cfg = cfg.replace("return {", "return {\n    headDwell = 1.0,", 1)
     else:
@@ -969,11 +969,11 @@ def run(head_on, antigua=False, mark=True, scale=15):
 
 
 for mode in (True, False):
-    print("--- mirada " + ("activada" if mode else "desactivada") + " ---")
+    print("--- gaze " + ("enabled" if mode else "disabled") + " ---")
     run(mode)
-print("--- config antigua (valores por defecto: mirada y marca activadas) ---")
-run(True, antigua=True)
-print("--- marca de la mirada desactivada (headMark = false) ---")
+print("--- old config (default values: gaze and mark enabled) ---")
+run(True, old_config=True)
+print("--- gaze mark disabled (headMark = false) ---")
 run(True, mark=False)
-print("--- escala de la marca 30 grados ---")
+print("--- mark scale 30 degrees ---")
 run(True, scale=30)

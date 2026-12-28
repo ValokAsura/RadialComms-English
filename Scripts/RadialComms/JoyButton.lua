@@ -1,23 +1,23 @@
--- RadialComms - boton de joystick SIN software externo (experimental)
+-- RadialComms - joystick button WITHOUT external software (experimental)
 --
--- Usa la misma API de entrada que el panel de controles de DCS (Scripts\Input\*.lua):
+-- Uses the same input API as the DCS controls panel (Scripts\Input\*.lua):
 --   Input.createLayer / Input.addKeyCombo / Input.setTopLayer / Input.getInputActions
--- Se crea una capa de entrada propia con UN solo boton (el asignado). Los demas botones y ejes
--- no estan en la capa, asi que siguen llegando al avion.
--- Las acciones se numeran fuera del rango de comandos del simulador (>= 10000 + evento).
+-- It creates its own input layer with ONE button only (the assigned one). The other buttons and axes
+-- are not in the layer, so they still reach the aircraft.
+-- Actions are numbered outside the simulator's command range (>= 10000 + event).
 
 local J = {}
 
 local LAYER = "RadialComms"
-local BASE = 10000 -- igual que maxCommandValue de AddComboDialog.lua
-local BASE_UP = 20000 -- accion al SOLTAR el boton (distinta de la de pulsar)
+local BASE = 10000 -- same as maxCommandValue in AddComboDialog.lua
+local BASE_UP = 20000 -- action on RELEASING the button (different from the press one)
 
 function J.new(opts)
     local log = opts.log
     local savePath = opts.savePath
     local self = {
-        assigned = nil,   -- { device = "nombre", button = "JOY_BTN5", event = n }
-        learning = nil,   -- { untilT = t, events = { [accion] = {device,name} } }
+        assigned = nil,   -- { device = "name", button = "JOY_BTN5", event = n }
+        learning = nil,   -- { untilT = t, events = { [action] = {device,name} } }
         layerOn = false,
         lastCheck = 0,
         seen = 0,
@@ -27,7 +27,7 @@ function J.new(opts)
     local function utils()
         if not self.InputUtils then
             local ok, m = pcall(require, "Input.Utils")
-            if ok then self.InputUtils = m else log("JOY: no puedo cargar Input.Utils: " .. tostring(m)) end
+            if ok then self.InputUtils = m else log("JOY: cannot load Input.Utils: " .. tostring(m)) end
         end
         return self.InputUtils
     end
@@ -48,7 +48,7 @@ function J.new(opts)
             local names = {}
             if cand then for k in pairs(cand) do names[#names + 1] = tostring(k) end end
             table.sort(names)
-            log("JOY: global Input=" .. type(_G.Input) .. "; funciones de la API: " .. table.concat(names, ","))
+            log("JOY: global Input=" .. type(_G.Input) .. "; API functions: " .. table.concat(names, ","))
         end
         if cand and cand.createLayer and cand.addKeyCombo and cand.getInputActions then
             I = cand
@@ -58,7 +58,7 @@ function J.new(opts)
     end
 
     ------------------------------------------------------------------
-    -- Guardado / carga de la asignacion
+    -- Saving / loading the assignment
     ------------------------------------------------------------------
     function self.load()
         local f = loadfile(savePath)
@@ -66,13 +66,13 @@ function J.new(opts)
         local ok, t = pcall(f)
         if ok and type(t) == "table" and t.device and t.button then
             self.assigned = { device = t.device, button = t.button }
-            log("JOY: boton guardado = " .. t.device .. " / " .. t.button)
+            log("JOY: saved button = " .. t.device .. " / " .. t.button)
         end
     end
 
     local function save()
         local fh = io.open(savePath, "w")
-        if not fh then log("JOY: no puedo escribir " .. savePath); return end
+        if not fh then log("JOY: cannot write " .. savePath); return end
         if self.assigned then
             fh:write(string.format("return { device = %q, button = %q }\n", self.assigned.device, self.assigned.button))
         else
@@ -82,7 +82,7 @@ function J.new(opts)
     end
 
     ------------------------------------------------------------------
-    -- Capa de entrada
+    -- Input layer
     ------------------------------------------------------------------
     local function dropLayer()
         if available() and I.deleteLayer then pcall(I.deleteLayer, LAYER) end
@@ -99,32 +99,32 @@ function J.new(opts)
         return false
     end
 
-    -- capa con solo el boton asignado
+    -- layer with only the assigned button
     local function buildAssigned()
         local U = utils()
-        if not (available() and U and self.assigned) then return false, "API no disponible" end
+        if not (available() and U and self.assigned) then return false, "API not available" end
         dropLayer()
         local ok, err = pcall(function()
             I.createLayer(LAYER)
             local ev = U.getInputEvent(self.assigned.button)
-            if not ev then error("evento desconocido " .. tostring(self.assigned.button)) end
+            if not ev then error("unknown event " .. tostring(self.assigned.button)) end
             local id = I.getDeviceId(self.assigned.device)
             self.assigned.event = ev
             self.assigned.deviceId = id
-            -- addKeyCombo(capa, evento, mando, reformers, down, pressed, up): pulsar y soltar
+            -- addKeyCombo(layer, event, controller, reformers, down, pressed, up): press and release
             I.addKeyCombo(LAYER, ev, id, nil, ev + BASE, nil, ev + BASE_UP)
             I.setTopLayer(LAYER)
         end)
-        if not ok then log("JOY: error creando la capa: " .. tostring(err)); return false, err end
+        if not ok then log("JOY: error creating the layer: " .. tostring(err)); return false, err end
         self.layerOn = true
-        log("JOY: capa lista para " .. self.assigned.device .. " / " .. self.assigned.button .. " (pulsar y soltar)")
+        log("JOY: layer ready for " .. self.assigned.device .. " / " .. self.assigned.button .. " (press and release)")
         return true
     end
 
-    -- capa con TODOS los botones de joystick (modo aprender)
+    -- layer with ALL the joystick buttons (learn mode)
     local function buildLearn()
         local U = utils()
-        if not (available() and U) then return false, "API de entrada no disponible" end
+        if not (available() and U) then return false, "Input API not available" end
         dropLayer()
         local map, count = {}, 0
         local ok, err = pcall(function()
@@ -137,7 +137,7 @@ function J.new(opts)
                     for _, k in ipairs(U.getDeviceKeys(dev)) do
                         if not skip[k.event] then
                             I.addKeyCombo(LAYER, k.event, id, nil, k.event + BASE, nil, nil)
-                            -- clave accion+dispositivo: el mismo boton en dos mandos tiene la misma accion
+                            -- action+device key: the same button on two controllers has the same action
                             map[(k.event + BASE) .. ":" .. tostring(id)] = { device = dev, button = k.name }
                             count = count + 1
                         end
@@ -146,19 +146,19 @@ function J.new(opts)
             end
             I.setTopLayer(LAYER)
         end)
-        if not ok then log("JOY: error en modo aprender: " .. tostring(err)); dropLayer(); return false, err end
+        if not ok then log("JOY: error in learn mode: " .. tostring(err)); dropLayer(); return false, err end
         self.layerOn = true
-        log("JOY: modo aprender, " .. count .. " botones vigilados")
+        log("JOY: learn mode, " .. count .. " buttons monitored")
         return true, map, count
     end
 
     ------------------------------------------------------------------
-    -- API publica
+    -- Public API
     ------------------------------------------------------------------
     function self.startLearn(now, seconds)
         local ok, map, count = buildLearn()
         if not ok then return false, tostring(map) end
-        if count == 0 then dropLayer(); return false, "no hay joysticks" end
+        if count == 0 then dropLayer(); return false, "no joysticks found" end
         self.learning = { untilT = now + (seconds or 10), map = map }
         return true
     end
@@ -168,25 +168,25 @@ function J.new(opts)
         self.learning = nil
         dropLayer()
         save()
-        log("JOY: boton borrado")
+        log("JOY: button cleared")
     end
 
     function self.status()
-        if self.learning then return "esperando boton" end
+        if self.learning then return "waiting for button" end
         if self.assigned then return self.assigned.device .. " " .. self.assigned.button end
         return nil
     end
 
-    -- Se llama en cada frame. onPress(now) se invoca al pulsar el boton asignado y onUp(now)
-    -- (opcional) al soltarlo; solo cuenta el mando en el que se asigno.
-    -- onLearned(device, button) / onTimeout() durante el modo aprender.
+    -- Called every frame. onPress(now) is invoked when the assigned button is pressed and onUp(now)
+    -- (optional) when it is released; only the controller it was assigned on counts.
+    -- onLearned(device, button) / onTimeout() during learn mode.
     function self.poll(now, onPress, onLearned, onTimeout, onUp)
         if not available() then return end
         if not (self.learning or self.assigned) then return end
 
         local ok, actions = pcall(I.getInputActions)
         if not ok then
-            log("JOY: getInputActions fallo: " .. tostring(actions))
+            log("JOY: getInputActions failed: " .. tostring(actions))
             self.assigned, self.learning = nil, nil
             return
         end
@@ -194,7 +194,7 @@ function J.new(opts)
             for _, a in ipairs(actions) do
                 if self.seen < 12 then
                     self.seen = self.seen + 1
-                    log(string.format("JOY: accion=%s dev=%s", tostring(a.action), tostring(a.deviceId)))
+                    log(string.format("JOY: action=%s dev=%s", tostring(a.action), tostring(a.deviceId)))
                 end
                 if self.learning then
                     local hit = self.learning.map[tostring(a.action) .. ":" .. tostring(a.deviceId)]
@@ -212,7 +212,7 @@ function J.new(opts)
                     elseif a.action == self.assigned.event + BASE_UP then
                         if not self.upSeen then
                             self.upSeen = true
-                            log("JOY: DCS entrega la accion de soltar el boton")
+                            log("JOY: DCS delivers the button release action")
                         end
                         if onUp then onUp(now) end
                     end
@@ -226,17 +226,17 @@ function J.new(opts)
             onTimeout()
         end
 
-        -- DCS rehace la pila de capas al cambiar de avion/mision: reponer la nuestra
+        -- DCS rebuilds the layer stack when the aircraft/mission changes: put ours back
         if self.assigned and not self.learning and now - self.lastCheck > 2 then
             self.lastCheck = now
             if inStack() == false then
-                log("JOY: la capa ya no esta en la pila, la repongo")
+                log("JOY: the layer is no longer in the stack, putting it back")
                 buildAssigned()
             end
         end
     end
 
-    -- tras cargar una mision
+    -- after loading a mission
     function self.reassert()
         if self.assigned and not self.learning then buildAssigned() end
     end

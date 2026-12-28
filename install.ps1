@@ -1,10 +1,10 @@
-# Copia el mod a Saved Games\DCS (cambia $dst si usas DCS.openbeta)
+# Copies the mod to Saved Games\DCS (change $dst if you use DCS.openbeta)
 $dst = Join-Path $env:USERPROFILE "Saved Games\DCS"
 $src = $PSScriptRoot
 Copy-Item "$src\Scripts" $dst -Recurse -Force
-# no machacar tu configuracion/menu si ya existen
+# do not overwrite your config/menu if they already exist
 foreach ($f in "RadialCommsConfig.lua","RadialCommsMenu.lua") {
   if (-not (Test-Path "$dst\Config\$f")) { Copy-Item "$src\Config\$f" "$dst\Config\$f" }
-  else { Write-Host "Se conserva $f (copialo a mano si quieres la version nueva)" }
+  else { Write-Host "Keeping $f (copy it by hand if you want the new version)" }
 }
-Write-Host "Instalado en $dst. Reinicia DCS."
+Write-Host "Installed in $dst. Restart DCS."

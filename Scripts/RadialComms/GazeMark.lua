@@ -1,21 +1,21 @@
--- RadialComms - marca de la mirada: punto + linea (spec 002-Linea-puntero)
+-- RadialComms - gaze mark: dot + line (spec 002-Linea-puntero)
 --
--- Calcula DONDE se dibuja el punto que marca hacia donde apunta la cabeza y si hay linea
--- desde el centro hasta el. Solo geometria: no decide que cuña se elige (eso es Pointer.lua).
--- Modulo PURO: no usa DCS ni dxgui; se prueba fuera del juego.
+-- Calculates WHERE to draw the dot that marks where the head is pointing, and whether there is a line
+-- from the center to it. Geometry only: it does not decide which wedge is chosen (that is Pointer.lua).
+-- PURE module: uses neither DCS nor dxgui; it is tested outside the game.
 --
 --   local m = GazeMark.new({ scale = 15, deadzone = 7, radius = 220 })
 --   local x, y, line = m.compute(dYaw, dPitch)
---       x, y : posicion del punto en pixeles respecto al centro de la rueda
---              (x positivo = derecha; y positivo = ABAJO, como en pantalla)
---       line : true si hay que dibujar la linea (giro fuera de la zona muerta)
+--       x, y : position of the dot in pixels relative to the center of the wheel
+--              (positive x = right; positive y = DOWN, as on screen)
+--       line : true if the line must be drawn (turn outside the dead zone)
 
 local M = {}
 
-local DEFAULT_SCALE = 15   -- grados de giro con los que el punto llega al borde
-local DEFAULT_DEADZONE = 7 -- grados; la misma zona muerta que usa Pointer.lua
+local DEFAULT_SCALE = 15   -- degrees of turn at which the dot reaches the edge
+local DEFAULT_DEADZONE = 7 -- degrees; the same dead zone that Pointer.lua uses
 
--- numero positivo y finito, o el valor por defecto
+-- positive finite number, or the default value
 local function positive(v, default)
     if type(v) == "number" and v > 0 and v == v and v < math.huge then
         return v
@@ -23,8 +23,8 @@ local function positive(v, default)
     return default
 end
 
--- Posiciones {x, y} de los puntitos que forman la linea: uno cada `step` pixeles desde el centro
--- hacia el punto (x, y), como mucho `n`, y ninguno mas lejos del centro que el punto.
+-- Positions {x, y} of the small dots that form the line: one every `step` pixels from the center
+-- toward the point (x, y), at most `n`, and none farther from the center than the point.
 function M.segments(x, y, n, step)
     local out = {}
     local dist = math.sqrt(x * x + y * y)
@@ -55,7 +55,7 @@ function M.new(opts)
         if turn == 0 then
             return 0, 0, false
         end
-        -- proporcional al giro, con tope en el borde de la rueda
+        -- proportional to the turn, capped at the edge of the wheel
         local k = math.min(turn, scale) / scale * radius / turn
         return dYaw * k, -dPitch * k, turn >= deadzone
     end
