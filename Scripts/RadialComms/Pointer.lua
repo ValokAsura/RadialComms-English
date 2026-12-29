@@ -1,22 +1,22 @@
--- RadialComms - puntero de la rueda: cursor + mirada (spec 001-Botones)
+-- RadialComms - wheel pointer: cursor + gaze (spec 001-Botones)
 --
--- Decide QUE cuña esta resaltada a partir de dos fuentes: el cursor del raton y la mirada
--- (orientacion de la cabeza). Manda la fuente que cambio en ultimo lugar; si esa fuente no
--- senala nada, se usa la otra.
--- Modulo PURO: no usa DCS ni reloj; se prueba fuera del juego.
+-- Decides WHICH wedge is highlighted from two sources: the mouse cursor and the gaze
+-- (head orientation). The source that changed last wins; if that source points at
+-- nothing, the other one is used.
+-- PURE module: uses neither DCS nor a clock; it is tested outside the game.
 --
 --   local p = Pointer.new({ deadzone = 7 })
---   p.mouse(sector)           -- sector bajo el cursor: nil (fuera), 0 (centro) o 1-8
---   p.gaze(dYaw, dPitch)      -- desviacion de la cabeza en grados respecto a la referencia
---   p.current()               -- nil, 0 (centro) o 1-8: lo que hay que resaltar
+--   p.mouse(sector)           -- sector under the cursor: nil (outside), 0 (center) or 1-8
+--   p.gaze(dYaw, dPitch)      -- head deviation in degrees from the reference
+--   p.current()               -- nil, 0 (center) or 1-8: what must be highlighted
 --
--- Sectores: 1 = arriba, numerados en sentido horario (yaw positivo = derecha, pitch positivo = arriba).
+-- Sectors: 1 = top, numbered clockwise (positive yaw = right, positive pitch = up).
 
 local P = {}
 
-local DEFAULT_DEADZONE = 7 -- grados
+local DEFAULT_DEADZONE = 7 -- degrees
 
--- numero positivo y finito, o el valor por defecto
+-- positive finite number, or the default value
 local function positive(v, default)
     if type(v) == "number" and v > 0 and v == v and v < math.huge then
         return v
@@ -24,12 +24,12 @@ local function positive(v, default)
     return default
 end
 
--- Sector 1-8 segun la desviacion en grados; nil dentro de la zona muerta.
+-- Sector 1-8 from the deviation in degrees; nil inside the dead zone.
 function P.sectorFromDelta(dYaw, dPitch, deadzone)
     if math.sqrt(dYaw * dYaw + dPitch * dPitch) < deadzone then
         return nil
     end
-    local deg = math.deg(math.atan2(dYaw, dPitch)) -- 0 = arriba, positivo = derecha
+    local deg = math.deg(math.atan2(dYaw, dPitch)) -- 0 = up, positive = right
     if deg < 0 then
         deg = deg + 360
     end
@@ -40,25 +40,25 @@ function P.new(opts)
     opts = type(opts) == "table" and opts or {}
     local deadzone = positive(opts.deadzone, DEFAULT_DEADZONE)
 
-    -- hasItem(sec): la cuña tiene opcion en el menu actual (por defecto, todas la tienen)
+    -- hasItem(sec): the wedge has an option in the current menu (by default, they all do)
     local hasItem = type(opts.hasItem) == "function" and opts.hasItem or function() return true end
 
-    -- centerAlways(): true si el centro debe resaltarse siempre que la mirada este en la zona muerta
-    -- (en un submenu, donde el centro es "atras"). Por defecto no: hay que "armarlo" (ver abajo).
+    -- centerAlways(): true if the center must be highlighted whenever the gaze is in the dead zone
+    -- (in a submenu, where the center is "back"). Not by default: it must be "armed" (see below).
     local centerAlways = type(opts.centerAlways) == "function" and opts.centerAlways or function() return false end
 
     local self = {}
     local mouseSec, gazeSec = nil, nil
-    local gazeSeen = false -- ya ha llegado algun dato de la mirada
-    local last = nil -- "mouse" o "gaze": la fuente que cambio en ultimo lugar
+    local gazeSeen = false -- some gaze data has already arrived
+    local last = nil -- "mouse" or "gaze": the source that changed last
 
-    -- Centro "armado" (menu principal): la mirada solo resalta el centro (0) al volver a la zona muerta
-    -- DESPUES de haber mirado una cuña con opcion. Asi, justo al abrir la rueda o al volver al menu
-    -- principal, una pulsacion corta no cierra la rueda por accidente. En un submenu (centerAlways)
-    -- no hace falta armarlo: mirar al centro lo resalta siempre, para volver atras.
+    -- "Armed" center (main menu): the gaze only highlights the center (0) on returning to the dead zone
+    -- AFTER having looked at a wedge with an option. That way, right after opening the wheel or returning to
+    -- the main menu, a short press does not close the wheel by accident. In a submenu (centerAlways)
+    -- it does not need arming: looking at the center always highlights it, to go back.
     local armed = false
-    local gazeRaw = nil -- sector que senala la cabeza ahora (1-8) o nil en la zona muerta
-    local skipSec = nil -- cuña que ya se miraba al cambiar de nivel: no arma el centro
+    local gazeRaw = nil -- sector the head is pointing at now (1-8), or nil in the dead zone
+    local skipSec = nil -- wedge already being looked at when the level changed: does not arm the center
 
     function self.mouse(sec)
         if sec ~= mouseSec then
@@ -84,8 +84,8 @@ function P.new(opts)
         end
     end
 
-    -- Al abrir la rueda se crea un puntero nuevo; reset() es para cada cambio de nivel de menu.
-    -- No toca el cursor.
+    -- Opening the wheel creates a new pointer; reset() is for each change of menu level.
+    -- It does not touch the cursor.
     function self.reset()
         armed = false
         skipSec = gazeRaw

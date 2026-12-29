@@ -1,58 +1,58 @@
--- RadialComms - arbol de menu
--- Copiar a: Saved Games\DCS\Config\
+-- RadialComms - menu tree
+-- Copy to: Saved Games\DCS\Config\
 --
--- Cada menu tiene hasta 8 elementos (se colocan en sentido horario empezando arriba).
--- Un elemento puede ser:
---   * un submenu:   { label = "...", items = { ... } }
---   * una accion:   { label = "...", action = { type = "...", ... } }
+-- Each menu has up to 8 items (placed clockwise starting at the top).
+-- An item can be:
+--   * a submenu:    { label = "...", items = { ... } }
+--   * an action:    { label = "...", action = { type = "...", ... } }
 --
--- Tipos de accion:
---   mission_lua : ejecuta codigo Lua en el entorno de mision
---                 { type = "mission_lua", code = 'trigger.action.outText("hola", 5)' }
+-- Action types:
+--   mission_lua : runs Lua code in the mission environment
+--                 { type = "mission_lua", code = 'trigger.action.outText("hello", 5)' }
 --
---   radio_item  : recorre el menu de radio NATIVO de DCS (F1-F12) siguiendo una ruta y pulsa el
---                 ultimo paso. Cada paso es un NOMBRE (tal como lo muestra DCS, sin "F5." ni "...";
---                 sin distinguir mayusculas; vale una parte del texto, p. ej. "Gudauta") o un
---                 NUMERO de tecla (1-10).
---                 { type = "radio_item", path = { "ATC", "Gudauta", "puesta en marcha" } }
+--   radio_item  : walks the NATIVE DCS radio menu (F1-F12) following a path and presses the
+--                 last step. Each step is a NAME (as DCS shows it, without "F5." or "...";
+--                 not case sensitive; part of the text is enough, e.g. "Gudauta") or a
+--                 key NUMBER (1-10).
+--                 { type = "radio_item", path = { "ATC", "Gudauta", "Request Startup" } }
 --
---   radio_scan  : escribe en Logs\RadialComms.log todo el arbol de submenus (bloque RADIO-SCAN).
---   radio_info  : lista en el log (RADIO-INFO) las radios del avion y su frecuencia actual.
---   radio_tune  : sintoniza una radio y la selecciona (para comunicacion facil DESACTIVADA).
---                 { type = "radio_tune", device = 38, freq = 129.0 }   -- device sale de radio_info
---   color       : (en cualquier elemento) color de la cuña: blue, green, amber, teal, purple, red o grey.
---                 Los hijos heredan el color del padre. Sin color = blue.
---   joy_learn   : espera la pulsacion de un boton de joystick y lo asigna para abrir la rueda.
---   joy_clear   : borra el boton asignado.
---   radio_dump  : escribe los textos de un solo menu (RADIO-DUMP).
+--   radio_scan  : writes the whole submenu tree to Logs\RadialComms.log (RADIO-SCAN block).
+--   radio_info  : lists the aircraft's radios and their current frequency in the log (RADIO-INFO).
+--   radio_tune  : tunes a radio and selects it (for easy communication OFF).
+--                 { type = "radio_tune", device = 38, freq = 129.0 }   -- device comes from radio_info
+--   color       : (on any item) wedge color: blue, green, amber, teal, purple, red or grey.
+--                 Children inherit the parent's color. No color = blue.
+--   joy_learn   : waits for a joystick button press and assigns it to open the wheel.
+--   joy_clear   : clears the assigned button.
+--   radio_dump  : writes the texts of a single menu (RADIO-DUMP).
 --
--- Opcional: start = "main" (por defecto, raiz) o "dialog" (menu activo, p. ej. conversacion con ATC):
---   { type = "radio_item", start = "dialog", path = { "Solicito rodaje" } }
+-- Optional: start = "main" (default, root) or "dialog" (active menu, e.g. a conversation with ATC):
+--   { type = "radio_item", start = "dialog", path = { "Request Taxi" } }
 --
---   radio       : (en vez de items/action) nodo DINAMICO: la rueda lee en vivo el menu nativo de DCS
---                 y lo dibuja (con paginacion si hay mas de 8 opciones). Sirve con la comunicacion
---                 facil DESACTIVADA: lo que aparece depende de la frecuencia que tengas sintonizada.
---                 { label = "COM1", radio = { device = "auto1" } }   -- 1.a radio del avion
---                 { label = "COM2", radio = { device = "auto2" } }   -- 2.a radio
---                 device tambien puede ser el numero de dispositivo (ver "Info radios avion").
+--   radio       : (instead of items/action) DYNAMIC node: the wheel reads the native DCS menu live
+--                 and draws it (with paging if there are more than 8 options). Works with easy
+--                 communication OFF: what appears depends on the frequency you have tuned.
+--                 { label = "COM1", radio = { device = "auto1" } }   -- 1st radio of the aircraft
+--                 { label = "COM2", radio = { device = "auto2" } }   -- 2nd radio
+--                 device can also be the device number (see "Aircraft radio info").
 --                 { label = "GROUND CREW", color = "amber", radio = { path = { { "Personal de tierra", "Ground crew" } } } }
---                 (un paso puede ser una lista de nombres alternativos segun el idioma)
+--                 (a step can be a list of alternative names depending on the language)
 --
--- Nombres tomados del escaneo real (F/A-18C, Caucaso, DCS en espanol). Los aerodromos dependen de
--- la mision: cambia "Gudauta" por el tuyo.
+-- Names taken from the real scan (F/A-18C, Caucasus, DCS in Spanish). The airfields depend on
+-- the mission: change "Gudauta" to yours.
 
 return {
-    title = "Comunicaciones",
+    title = "Communications",
     items = {
         { label = "COM1",        color = "blue",  radio = { device = "auto1" } },
         { label = "COM2",        color = "green", radio = { device = "auto2" } },
         { label = "GROUND CREW", color = "amber", radio = { path = { { "Personal de tierra", "Ground crew" } } } },
         {
-            label = "Herramientas",
+            label = "Tools",
             color = "grey",
             items = {
-                { label = "Asignar boton joystick", action = { type = "joy_learn" } },
-                { label = "Quitar boton joystick",  action = { type = "joy_clear" } },
+                { label = "Assign joystick button", action = { type = "joy_learn" } },
+                { label = "Clear joystick button",  action = { type = "joy_clear" } },
             },
         },
     },

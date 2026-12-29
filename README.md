@@ -1,114 +1,116 @@
 # RadialComms
 
-Rueda radial de comunicaciones para DCS World (todos los módulos, con comunicación fácil desactivada).
-Menús: COM1, COM2, GROUND CREW y Herramientas.
+> English translation of [xavisocies/RadialComms](https://github.com/xavisocies/RadialComms). Changes made: the text was translated from Spanish to English.
 
-## Instalación con OvGME
+Radial communications wheel for DCS World (all modules, with easy communication off).
+Menus: COM1, COM2, GROUND CREW and Tools.
 
-1. Descarga el zip `RadialComms-vX.Y.Z-OvGME.zip` de la última versión en Releases y descomprímelo en la biblioteca de mods de OvGME
-   (destino del mod: `C:\Users\<tu usuario>\Saved Games\DCS`).
-2. Activa el mod en OvGME.
-3. Arranca DCS (si estaba abierto, ciérralo y vuelve a abrirlo).
+## Installing with OvGME
 
-Instalación manual: copia las carpetas `Scripts` y `Config` dentro de `Saved Games\DCS\` (reemplaza archivos).
+1. Download the zip `RadialComms-vX.Y.Z-OvGME.zip` of the latest version from Releases and unzip it into the OvGME mod library
+   (mod destination: `C:\Users\<your user>\Saved Games\DCS`).
+2. Enable the mod in OvGME.
+3. Start DCS (if it was open, close it and open it again).
 
-## Abrir la rueda con el teclado
+Manual install: copy the `Scripts` and `Config` folders into `Saved Games\DCS\` (replace files).
 
-Estando en una misión, pulsa **Ctrl + Shift + Q**. La rueda aparece en el centro de la pantalla.
-Pulsa la misma combinación para cerrarla.
+## Opening the wheel with the keyboard
 
-- Elige una cuña con el ratón (clic). Cada cuña es una opción del menú o un submenú.
-- El círculo del centro vuelve atrás; en el menú principal, cierra la rueda.
-- COM1, COM2 y GROUND CREW muestran en vivo el menú de radio de DCS (F1-F12) y, al pulsar una opción,
-  la ejecutan.
+While in a mission, press **Ctrl + Shift + Q**. The wheel appears in the center of the screen.
+Press the same combination to close it.
 
-### Cambiar la tecla
+- Choose a wedge with the mouse (click). Each wedge is a menu option or a submenu.
+- The circle in the center goes back; in the main menu, it closes the wheel.
+- COM1, COM2 and GROUND CREW show the DCS radio menu (F1-F12) live and, when you click an option,
+  they run it.
 
-Edita `Saved Games\DCS\Config\RadialCommsConfig.lua` y cambia la línea:
+### Changing the key
+
+Edit `Saved Games\DCS\Config\RadialCommsConfig.lua` and change the line:
 
 ```lua
 hotkey = "Ctrl+Shift+q",
 ```
 
-Los nombres de tecla válidos están en `G:\DCS World\dxgui\bind\KeyNames.txt`
-(por ejemplo `"Ctrl+Alt+r"` o `"f13"`). Reinicia DCS para aplicar el cambio.
+The valid key names are in `G:\DCS World\dxgui\bind\KeyNames.txt`
+(for example `"Ctrl+Alt+r"` or `"f13"`). Restart DCS to apply the change.
 
-## Usar la rueda con un solo botón del joystick
+## Using the wheel with a single joystick button
 
-Pensado para VR: **un único botón** del joystick sirve para todo.
+Designed for VR: **a single joystick button** does everything.
 
-| Pulsación | Con la rueda cerrada | Con la rueda abierta |
+| Press | With the wheel closed | With the wheel open |
 |---|---|---|
-| **Larga** (mantener 1 s) | Abre la rueda | Cierra la rueda |
-| **Corta** | No hace nada | Clic sobre la cuña resaltada |
+| **Long** (hold 1 s) | Opens the wheel | Closes the wheel |
+| **Short** | Does nothing | Clicks the highlighted wedge |
 
-Si sueltas el botón después de una pulsación larga no se hace ningún clic. Las pulsaciones muy breves
-(menos de 50 ms) se ignoran como ruido del botón.
+Releasing the button after a long press does not click anything. Very brief presses
+(less than 50 ms) are ignored as button noise.
 
-### Asignar el botón
-1. Abre la rueda con el teclado (Ctrl+Shift+Q).
-2. Pulsa **Herramientas** y luego **Asignar boton joystick**.
-3. Dentro de los 12 segundos siguientes, pulsa el botón del joystick que quieras usar.
-4. Aparece el aviso "Boton asignado". Desde ese momento ese botón funciona como se explica arriba.
+### Assigning the button
+1. Open the wheel with the keyboard (Ctrl+Shift+Q).
+2. Click **Tools** and then **Assign joystick button**.
+3. Within the next 12 seconds, press the joystick button you want to use.
+4. The notice "Button assigned" appears. From then on, that button works as explained above.
 
-La asignación se guarda en `Saved Games\DCS\Config\RadialCommsJoystick.lua` y se recuerda entre sesiones.
-Si el botón es el mismo número en dos mandos, solo cuenta el mando en el que lo asignaste.
+The assignment is saved in `Saved Games\DCS\Config\RadialCommsJoystick.lua` and remembered between sessions.
+If the button has the same number on two controllers, only the controller you assigned it on counts.
 
-**Quitar o cambiar el botón**
-- Herramientas > **Quitar boton joystick** borra la asignación.
-- Para cambiarlo, vuelve a usar **Asignar boton joystick** y pulsa otro botón.
+**Clearing or changing the button**
+- Tools > **Clear joystick button** deletes the assignment.
+- To change it, use **Assign joystick button** again and press another button.
 
-**Consejo:** elige un botón que no tengas asignado a otra función en DCS. Si lo tienes asignado,
-puede que al pulsarlo se abra la rueda y además se ejecute la otra función.
+**Tip:** choose a button that is not assigned to another function in DCS. If it is assigned,
+pressing it may open the wheel and also run the other function.
 
-### Qué cuña se resalta: cursor o cabeza
-Con la rueda abierta se resalta la cuña que señala **el cursor del ratón** o la que **miras con la cabeza**,
-la que se haya movido en último lugar. La pulsación corta clica la que esté resaltada.
+### Which wedge is highlighted: cursor or head
+With the wheel open, the highlighted wedge is the one **the mouse cursor** points at or the one you **look at with your head**,
+whichever moved last. The short press clicks the one that is highlighted.
 
-- **Cabeza (VR o TrackIR):** al abrir la rueda, tu mirada de ese momento es el centro. Gira la cabeza
-  unos 7° hacia una cuña para resaltarla. **Mirar una cuña nunca la ejecuta por sí solo**: hay que pulsar el botón.
-- **Volver atrás con la cabeza:** dentro de un submenú, mira al centro: se resalta y una pulsación corta
-  vuelve atrás.
-- **Cerrar desde el menú principal:** usa la pulsación larga. El centro del menú principal solo se resalta
-  después de mirar una cuña y volver al centro, para que una pulsación corta justo al abrir la rueda (o al
-  volver atrás) no la cierre por error.
-- Los giros del propio avión no cuentan como movimiento de cabeza.
+- **Head (VR or TrackIR):** when the wheel opens, your gaze at that moment is the center. Turn your head
+  about 7° toward a wedge to highlight it. **Looking at a wedge never runs it by itself**: you have to press the button.
+- **Going back with your head:** inside a submenu, look at the center: it is highlighted and a short press
+  goes back.
+- **Closing from the main menu:** use the long press. The center of the main menu is only highlighted
+  after looking at a wedge and returning to the center, so that a short press right after opening the wheel (or
+  going back) does not close it by mistake.
+- The aircraft's own turns do not count as head movement.
 
-### El punto y la línea de la mirada
-Para saber hacia dónde apunta tu cabeza, la rueda dibuja una marca blanca:
+### The gaze dot and line
+To show where your head is pointing, the wheel draws a white mark:
 
-- **Un punto** que se mueve con tu cabeza. Al abrir la rueda está en el centro y llega al borde cuando giras 15°.
-- **Una línea** del centro al punto, que aparece cuando sales de la zona muerta (7°), es decir, cuando la
-  mirada empieza a señalar una cuña. Al volver al centro la línea desaparece y el punto se queda.
+- **A dot** that moves with your head. When the wheel opens it is in the center, and it reaches the edge when you turn 15°.
+- **A line** from the center to the dot, which appears when you leave the dead zone (7°), that is, when your
+  gaze starts to point at a wedge. When you return to the center the line disappears and the dot stays.
 
-La marca siempre muestra la cabeza. El ratón no tiene marca y funciona como siempre.
+The mark always shows the head. The mouse has no mark and works as always.
 
-### Opciones (`Saved Games\DCS\Config\RadialCommsConfig.lua`)
+### Options (`Saved Games\DCS\Config\RadialCommsConfig.lua`)
 ```lua
-longPressSeconds = 1.0,  -- segundos manteniendo el botón para que cuente como larga
-headSelect = true,       -- resaltar cuñas con la cabeza (false = solo cursor)
-headDeadzone = 7,        -- grados que hay que girar la cabeza antes de resaltar
-headMark = true,         -- punto y línea de la mirada (false = ocultarlos)
-headMarkScale = 15,      -- grados de giro con los que el punto llega al borde
+longPressSeconds = 1.0,  -- seconds holding the button for it to count as long
+headSelect = true,       -- highlight wedges with the head (false = cursor only)
+headDeadzone = 7,        -- degrees you must turn your head before highlighting
+headMark = true,         -- gaze dot and line (false = hide them)
+headMarkScale = 15,      -- degrees of turn at which the dot reaches the edge
 ```
-Reinicia DCS tras cambiarlas. Si el valor no es un número mayor que 0 se usa el de por defecto.
+Restart DCS after changing them. If the value is not a number greater than 0, the default is used.
 
-## Desinstalar
+## Uninstalling
 
-Con OvGME, desactiva el mod. Si lo copiaste a mano, borra `Scripts\Hooks\RadialComms-hook.lua`,
-`Scripts\RadialComms\` y los `Config\RadialComms*.lua`. Si asignaste un botón de joystick,
-borra también `Config\RadialCommsJoystick.lua` (OvGME no lo gestiona).
+With OvGME, disable the mod. If you copied it by hand, delete `Scripts\Hooks\RadialComms-hook.lua`,
+`Scripts\RadialComms\` and the `Config\RadialComms*.lua` files. If you assigned a joystick button,
+also delete `Config\RadialCommsJoystick.lua` (OvGME does not manage it).
 
-## Licencia y autoría
+## License and authorship
 
 RadialComms © 2026 **xavisocies**.
-Licencia [Creative Commons Atribución-NoComercial 4.0 (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.es) — texto completo en `LICENSE`.
+License: [Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/deed.en) — full text in `LICENSE`.
 
-- Puedes usar, copiar, compartir y modificar el mod libremente.
-- Si lo compartes o lo modificas, debes citar al autor original (xavisocies), enlazar este repositorio e indicar si hiciste cambios.
-- No se puede vender ni usar con fines comerciales.
+- You can use, copy, share and modify the mod freely.
+- If you share or modify it, you must credit the original author (xavisocies), link to this repository and state whether you made changes.
+- It may not be sold or used for commercial purposes.
 
-## Aviso
+## Notice
 
-RadialComms es un mod de aficionado, independiente y gratuito. **No está afiliado, patrocinado ni respaldado por Eagle Dynamics SA.**
-DCS World y los nombres relacionados son marcas de sus respectivos propietarios, y se mencionan solo para indicar con qué es compatible el mod.
+RadialComms is an independent, free, fan-made mod. **It is not affiliated with, sponsored by or endorsed by Eagle Dynamics SA.**
+DCS World and the related names are trademarks of their respective owners, and are mentioned only to indicate what the mod is compatible with.

@@ -1,7 +1,7 @@
--- RadialComms v0.1 - Hook de arranque
--- Copiar a: Saved Games\DCS\Scripts\Hooks\
--- Este archivo solo carga el modulo principal y registra los callbacks de DCS.
--- Si algo falla, el error queda en dcs.log con el prefijo [RadialComms].
+-- RadialComms v0.1 - Startup hook
+-- Copy to: Saved Games\DCS\Scripts\Hooks\
+-- This file only loads the main module and registers the DCS callbacks.
+-- If something fails, the error is left in dcs.log with the prefix [RadialComms].
 
 local function loadRadialComms()
     local lfs = require("lfs")
@@ -9,7 +9,7 @@ local function loadRadialComms()
 
     local chunk, err = loadfile(path)
     if not chunk then
-        error("no se pudo leer " .. path .. ": " .. tostring(err))
+        error("could not read " .. path .. ": " .. tostring(err))
     end
 
     local mod = chunk()
@@ -30,10 +30,10 @@ local function loadRadialComms()
     end
 
     DCS.setUserCallbacks(handler)
-    net.log("[RadialComms] Hook cargado (v0.1)")
+    net.log("[RadialComms] Hook loaded (v0.1)")
 end
 
 local ok, err = pcall(loadRadialComms)
 if not ok then
-    net.log("[RadialComms] Error al cargar: " .. tostring(err))
+    net.log("[RadialComms] Error while loading: " .. tostring(err))
 end

@@ -1,10 +1,10 @@
--- RadialComms v0.1 - Modulo principal
--- Rueda radial de comunicaciones que funciona sobre cualquier modulo de DCS.
+-- RadialComms v0.1 - Main module
+-- Radial communications wheel that works on top of any DCS module.
 --
--- ESTADO: v0.1 es un esqueleto. La rueda y la sonda de diagnostico estan
--- escritas siguiendo la API de dxgui que usan otros mods (dcs-scratchpad),
--- pero NO se ha podido probar dentro de DCS. Revisa Logs\RadialComms.log
--- tras la primera prueba: ahi queda todo lo que ha pasado.
+-- STATUS: v0.1 is a skeleton. The wheel and the diagnostic probe are
+-- written following the dxgui API used by other mods (dcs-scratchpad),
+-- but it has NOT been possible to test them inside DCS. Check Logs\RadialComms.log
+-- after the first test: everything that happened is recorded there.
 
 local M = {}
 
@@ -20,7 +20,7 @@ function M.start()
     local dxgui = require("dxgui")
 
     ----------------------------------------------------------------------
-    -- Log propio
+    -- Own log
     ----------------------------------------------------------------------
     local logFile = io.open(lfs.writedir() .. [[Logs\RadialComms.log]], "w")
 
@@ -32,51 +32,51 @@ function M.start()
     end
 
     ----------------------------------------------------------------------
-    -- Configuracion (con valores por defecto si no existe el archivo)
+    -- Configuration (with default values if the file does not exist)
     ----------------------------------------------------------------------
     local defaultConfig = {
-        hotkey = "Ctrl+Shift+q", -- abrir/cerrar la rueda (nombres de tecla: dxgui\bind\KeyNames.txt)
-        closeAfterAction = true, -- cerrar la rueda tras ejecutar una accion
-        runProbe = false,        -- (diagnostico) volcar al log que partes del menu nativo son accesibles
-        headProbe = false,       -- (diagnostico) registrar la orientacion de la camara/cabeza mientras la rueda esta abierta
-        longPressSeconds = 1.0,  -- segundos manteniendo el boton de joystick para abrir/cerrar la rueda
-        headProbeInterval = 0.5, -- segundos entre muestras
-        headProbeSamples = 60,   -- maximo de muestras por apertura (60 x 0.5 s = 30 s)
-        headSelect = true,       -- resaltar cuñas con la cabeza (VR / TrackIR); se elige con el boton
-        headDeadzone = 7,        -- grados de giro desde la posicion inicial antes de resaltar un sector
-        headMark = true,         -- dibujar el punto y la linea que marcan hacia donde apunta la cabeza
-        headMarkScale = 15,      -- grados de giro con los que el punto llega al borde de la rueda
+        hotkey = "Ctrl+Shift+q", -- open/close the wheel (key names: dxgui\bind\KeyNames.txt)
+        closeAfterAction = true, -- close the wheel after running an action
+        runProbe = false,        -- (diagnostics) write to the log which parts of the native menu are accessible
+        headProbe = false,       -- (diagnostics) record the camera/head orientation while the wheel is open
+        longPressSeconds = 1.0,  -- seconds holding the joystick button to open/close the wheel
+        headProbeInterval = 0.5, -- seconds between samples
+        headProbeSamples = 60,   -- maximum samples per opening (60 x 0.5 s = 30 s)
+        headSelect = true,       -- highlight wedges with the head (VR / TrackIR); the button chooses
+        headDeadzone = 7,        -- degrees of turn from the initial position before a sector is highlighted
+        headMark = true,         -- draw the dot and line that mark where the head is pointing
+        headMarkScale = 15,      -- degrees of turn at which the dot reaches the edge of the wheel
     }
 
     local defaultMenu = {
-        title = "Comunicaciones",
+        title = "Communications",
         items = {
             {
-                label = "Prueba de mensaje",
+                label = "Test message",
                 action = {
                     type = "mission_lua",
-                    code = 'trigger.action.outText("RadialComms: la rueda funciona", 6)',
+                    code = 'trigger.action.outText("RadialComms: the wheel works", 6)',
                 },
             },
             {
                 label = "ATC",
                 items = {
-                    { label = "Solicitar arranque", action = { type = "radio_item", path = { "ATC", "Request Startup" } } },
-                    { label = "Solicitar rodaje", action = { type = "radio_item", path = { "ATC", "Request Taxi" } } },
+                    { label = "Request startup", action = { type = "radio_item", path = { "ATC", "Request Startup" } } },
+                    { label = "Request taxi", action = { type = "radio_item", path = { "ATC", "Request Taxi" } } },
                 },
             },
             {
-                label = "Escanear menu radio",
+                label = "Scan radio menu",
                 action = { type = "radio_scan" },
             },
             {
-                label = "Volcar dialogo activo",
+                label = "Dump active dialog",
                 action = { type = "radio_dump", start = "dialog" },
             },
         },
     }
 
-    -- Carga un archivo Lua que devuelve una tabla, en un entorno vacio (sin acceso a funciones).
+    -- Loads a Lua file that returns a table, in an empty environment (no access to functions).
     local function loadTable(path)
         local chunk, err = loadfile(path)
         if not chunk then
@@ -101,9 +101,9 @@ function M.start()
             for k, v in pairs(userCfg) do
                 config[k] = v
             end
-            log("Config cargada de Config/RadialCommsConfig.lua")
+            log("Config loaded from Config/RadialCommsConfig.lua")
         else
-            log("Config por defecto (" .. tostring(err) .. ")")
+            log("Default config (" .. tostring(err) .. ")")
         end
     end
 
@@ -112,15 +112,15 @@ function M.start()
         local userMenu, err = loadTable(lfs.writedir() .. "Config/RadialCommsMenu.lua")
         if userMenu then
             menuRoot = userMenu
-            log("Menu cargado de Config/RadialCommsMenu.lua")
+            log("Menu loaded from Config/RadialCommsMenu.lua")
         else
             menuRoot = defaultMenu
-            log("Menu por defecto (" .. tostring(err) .. ")")
+            log("Default menu (" .. tostring(err) .. ")")
         end
     end
 
     ----------------------------------------------------------------------
-    -- Estado
+    -- State
     ----------------------------------------------------------------------
     local window = nil
     local windowDefaultSkin = nil
@@ -129,38 +129,38 @@ function M.start()
 
     local isHidden = true
     local inMission = false
-    local stack = { menuRoot } -- pila de menus (el ultimo es el actual)
+    local stack = { menuRoot } -- menu stack (the last one is the current one)
     local probeDone = false
-    local statusMsg = nil   -- aviso corto que se muestra en la barra de titulo de la rueda
-    local joy = nil         -- boton de joystick (JoyButton.lua)
-    local gesture = nil     -- pulsacion larga/corta de ese boton (Gesture.lua)
-    local PointerMod = nil  -- modulo Pointer.lua (cursor + mirada)
-    local pointer = nil     -- puntero de la rueda abierta: decide que cuña esta resaltada
-    local GazeMarkMod = nil -- modulo GazeMark.lua (geometria del punto y la linea de la mirada)
-    local gazeMark = nil    -- nil si la marca de la mirada esta desactivada
-    local toggleWheel       -- abre/cierra la rueda (definida mas abajo)
-    local render, setStatus -- se definen mas abajo (declaradas aqui para que las vea runAction)
-    local wedge = nil       -- widgets del estilo de cuñas (nil si no se pudieron crear)
-    local radioState = nil  -- estado de Lua donde vive el menu de radio nativo ("local", "gui", ...)
-    local detectRadioState  -- se define mas abajo (la usa tambien la sonda de diagnostico)
+    local statusMsg = nil   -- short notice shown in the wheel's title bar
+    local joy = nil         -- joystick button (JoyButton.lua)
+    local gesture = nil     -- long/short press of that button (Gesture.lua)
+    local PointerMod = nil  -- Pointer.lua module (cursor + gaze)
+    local pointer = nil     -- pointer of the open wheel: decides which wedge is highlighted
+    local GazeMarkMod = nil -- GazeMark.lua module (geometry of the gaze dot and line)
+    local gazeMark = nil    -- nil if the gaze mark is disabled
+    local toggleWheel       -- opens/closes the wheel (defined below)
+    local render, setStatus -- defined below (declared here so that runAction can see them)
+    local wedge = nil       -- widgets of the wedge style (nil if they could not be created)
+    local radioState = nil  -- Lua state where the native radio menu lives ("local", "gui", ...)
+    local detectRadioState  -- defined below (the diagnostic probe uses it too)
 
-    local TITLE_H = 20 -- alto de la barra de titulo de la ventana
+    local TITLE_H = 20 -- height of the window's title bar
     local winW, winH = 440, 440 + 22
-    local WEDGE_S, WEDGE_STRIP = 440, 22     -- lado de la imagen de la rueda y franja de titulo
-    local WEDGE_R_IN, WEDGE_R_LABEL = 64, 134 -- radio del circulo central / radio de las etiquetas
-    local WEDGE_R_OUT = 204                   -- borde exterior de las cuñas
-    -- marca de la mirada: punto de 16 px y linea hecha de puntitos de 6 px, uno cada 4 px
+    local WEDGE_S, WEDGE_STRIP = 440, 22     -- side of the wheel image and title strip
+    local WEDGE_R_IN, WEDGE_R_LABEL = 64, 134 -- radius of the central circle / radius of the labels
+    local WEDGE_R_OUT = 204                   -- outer edge of the wedges
+    -- gaze mark: 16 px dot and a line made of small 6 px dots, one every 4 px
     local MARK_DOT, MARK_SEG, MARK_STEP = 16, 6, 4
     local MARK_SEGS = math.floor(WEDGE_R_OUT / MARK_STEP)
-    -- Colores de cuña disponibles (cada uno tiene sus imagenes en img\\); "color" en el menu elige uno
+    -- Available wedge colors (each has its own images in img\\); "color" in the menu picks one
     local THEMES = { "blue", "green", "amber", "teal", "purple", "red", "grey" }
     local THEME_OK = {}
     for _, t in ipairs(THEMES) do THEME_OK[t] = true end
 
     ----------------------------------------------------------------------
-    -- Sonda de diagnostico: que del menu de radio nativo es accesible
-    -- desde un Hook. No importa (require) nada de la UI nativa para no
-    -- provocar efectos secundarios; solo inspecciona y lista.
+    -- Diagnostic probe: which parts of the native radio menu are accessible
+    -- from a Hook. It does not import (require) anything from the native UI, to
+    -- avoid causing side effects; it only inspects and lists.
     ----------------------------------------------------------------------
     local function matchesRadio(name)
         local n = string.lower(tostring(name))
@@ -171,10 +171,10 @@ function M.start()
     end
 
     local function runProbe()
-        log("===== SONDA DE DIAGNOSTICO =====")
+        log("===== DIAGNOSTIC PROBE =====")
 
         local okUnit, unit = pcall(function() return DCS.getPlayerUnitType() end)
-        log("Unidad del jugador: " .. tostring(okUnit and unit or "n/d"))
+        log("Player unit: " .. tostring(okUnit and unit or "n/d"))
 
         local count = 0
         for name, _ in pairs(package.loaded) do
@@ -183,7 +183,7 @@ function M.start()
                 count = count + 1
             end
         end
-        log("Modulos cargados con nombre relacionado: " .. count)
+        log("Loaded modules with a related name: " .. count)
 
         count = 0
         for k, v in pairs(_G) do
@@ -192,11 +192,11 @@ function M.start()
                 count = count + 1
             end
         end
-        log("Globales con nombre relacionado: " .. count)
+        log("Globals with a related name: " .. count)
 
         local dir = lfs.currentdir() .. "/Scripts/UI/RadioCommandDialogPanel"
         local mode = lfs.attributes(dir, "mode")
-        log("Carpeta del menu nativo: " .. dir .. " -> " .. tostring(mode))
+        log("Native menu folder: " .. dir .. " -> " .. tostring(mode))
         if mode == "directory" then
             for name in lfs.dir(dir) do
                 if name ~= "." and name ~= ".." then
@@ -205,33 +205,33 @@ function M.start()
             end
         end
 
-        log("net.dostring_in disponible: " .. tostring(type(net.dostring_in) == "function"))
+        log("net.dostring_in available: " .. tostring(type(net.dostring_in) == "function"))
         if inMission then
             local ok, res = pcall(net.dostring_in, "mission", 'return "ok-mission"')
-            log("Prueba entorno 'mission': ok=" .. tostring(ok) .. " res=" .. tostring(res))
+            log("'mission' environment test: ok=" .. tostring(ok) .. " res=" .. tostring(res))
         else
-            log("Prueba entorno 'mission' omitida (no hay mision cargada)")
+            log("'mission' environment test skipped (no mission loaded)")
         end
 
         if inMission then
-            log("Estado donde vive el menu de radio nativo: " .. tostring(detectRadioState()))
+            log("State where the native radio menu lives: " .. tostring(detectRadioState()))
         end
 
-        log("===== FIN SONDA =====")
+        log("===== END OF PROBE =====")
     end
 
     ----------------------------------------------------------------------
-    -- Sonda de cabeza (VR): registra la orientacion de la camara mientras
-    -- la rueda esta abierta, para comprobar si el movimiento de cabeza
-    -- llega al Hook y con que signo. Es el prototipo de la seleccion por
-    -- mirada: la referencia se toma en la primera muestra tras abrir la
-    -- rueda, y la desviacion respecto a ella decide el sector.
+    -- Head probe (VR): records the camera orientation while
+    -- the wheel is open, to check whether head movement
+    -- reaches the Hook and with which sign. It is the prototype of gaze
+    -- selection: the reference is taken on the first sample after opening the
+    -- wheel, and the deviation from it decides the sector.
     ----------------------------------------------------------------------
     local headRef = nil
     local headLastT = nil
     local headSamples = 0
     local headStructLogged = false
-    -- Seleccion con la cabeza: ref = orientacion al abrir la rueda (relativa al avion)
+    -- Head selection: ref = orientation when the wheel opened (relative to the aircraft)
     local headSel = { ref = nil, dy = 0, dp = 0, lastT = 0 }
 
     local function nowSeconds()
@@ -248,8 +248,8 @@ function M.start()
         return a
     end
 
-    -- Sector 1-8 (1 arriba, sentido horario) segun la desviacion en grados; nil dentro de la zona
-    -- muerta. La logica esta en Pointer.lua (aqui solo la usa la sonda de cabeza).
+    -- Sector 1-8 (1 top, clockwise) from the deviation in degrees; nil inside the dead
+    -- zone. The logic is in Pointer.lua (here only the head probe uses it).
     local function sectorFromDelta(dYaw, dPitch, deadzone)
         return PointerMod and PointerMod.sectorFromDelta(dYaw, dPitch, deadzone) or nil
     end
@@ -266,14 +266,14 @@ function M.start()
         headLastT = t
 
         if type(Export) ~= "table" or type(Export.LoGetCameraPosition) ~= "function" then
-            log("HEAD: Export.LoGetCameraPosition no disponible en este entorno")
-            headSamples = config.headProbeSamples -- no insistir
+            log("HEAD: Export.LoGetCameraPosition not available in this environment")
+            headSamples = config.headProbeSamples -- do not keep trying
             return
         end
 
         local ok, cam = pcall(Export.LoGetCameraPosition)
         if not ok or type(cam) ~= "table" or type(cam.x) ~= "table" or type(cam.p) ~= "table" then
-            log("HEAD: LoGetCameraPosition sin datos validos: ok=" .. tostring(ok) .. " res=" .. tostring(cam))
+            log("HEAD: LoGetCameraPosition without valid data: ok=" .. tostring(ok) .. " res=" .. tostring(cam))
             headSamples = headSamples + 1
             return
         end
@@ -287,25 +287,25 @@ function M.start()
                 keys[#keys + 1] = tostring(k)
             end
             table.sort(keys)
-            log("HEAD: campos de la camara: " .. table.concat(keys, ","))
+            log("HEAD: camera fields: " .. table.concat(keys, ","))
         end
 
-        -- cam.x = vector "hacia delante" de la camara en coordenadas del mundo
+        -- cam.x = the camera's "forward" vector in world coordinates
         local fx, fy, fz = cam.x.x, cam.x.y, cam.x.z
         local yaw = math.deg(math.atan2(fz, fx))
         local pitch = math.deg(math.asin(math.max(-1, math.min(1, fy))))
 
         if not headRef then
             headRef = { yaw = yaw, pitch = pitch }
-            log(string.format("HEAD: referencia yaw=%.1f pitch=%.1f", yaw, pitch))
+            log(string.format("HEAD: reference yaw=%.1f pitch=%.1f", yaw, pitch))
         end
 
         local dYaw = wrap180(yaw - headRef.yaw)
         local dPitch = pitch - headRef.pitch
         local sector = sectorFromDelta(dYaw, dPitch, 8)
 
-        -- Actitud del avion (si la exportacion esta permitida): sirve para ver si las
-        -- maniobras mueven la camara respecto a la referencia (la v0.2 deberia compensarlo).
+        -- Aircraft attitude (if export is allowed): shows whether
+        -- maneuvers move the camera relative to the reference (v0.2 should compensate for it).
         local acInfo = ""
         if type(Export.LoGetSelfData) == "function" then
             local okS, sd = pcall(Export.LoGetSelfData)
@@ -322,7 +322,7 @@ function M.start()
     end
 
     ----------------------------------------------------------------------
-    -- Acciones
+    -- Actions
     ----------------------------------------------------------------------
     local function stateFailed(ok, res, success)
         return (not ok)
@@ -330,14 +330,14 @@ function M.start()
             or (type(res) == "string" and string.find(res, "attempt to", 1, true) ~= nil)
     end
 
-    -- Ejecuta Lua en el entorno REAL de scripting de mision (donde existen trigger, world, env...).
-    -- Desde un Hook, el estado "mission" NO tiene esas APIs: el log de la v0.1.1 mostro
+    -- Runs Lua in the REAL mission scripting environment (where trigger, world, env... exist).
+    -- From a Hook, the "mission" state does NOT have those APIs: the v0.1.1 log showed
     --   dostring_in("mission", 'trigger.action...')  ->  attempt to index global 'trigger' (a nil value)
-    -- La via documentada por la comunidad es llamar a a_do_script() desde el estado "mission".
-    -- Si falla, se prueba el estado "server" como alternativa. Devuelve true, o false + motivo.
+    -- The route documented by the community is to call a_do_script() from the "mission" state.
+    -- If it fails, the "server" state is tried as an alternative. Returns true, or false + reason.
     local function runMission(code)
         if not inMission then
-            return false, "no hay mision cargada"
+            return false, "no mission loaded"
         end
 
         local wrapped = "return a_do_script(" .. string.format("%q", code) .. ")"
@@ -359,28 +359,28 @@ function M.start()
     end
 
     ----------------------------------------------------------------------
-    -- Menu de radio nativo de DCS
+    -- Native DCS radio menu
     --
-    -- Lo que se sabe leyendo Scripts/UI/RadioCommandDialogPanel (solo lectura):
-    --  * El panel es el modulo RadioCommandDialogsPanel, con setShowMenu(on), isVisible(),
-    --    selectMenuItem(n) (1-10 = F1..F10, 11 = menu anterior, 12 = salir) y toPrevMenu().
-    --  * El menu mostrado se lee de curDialogIt.element_.commandMenu:getItem(k):getText(),
-    --    con textos tipo "F5. ATC..." (los submenus acaban en "...").
-    --  * setShowMenu(true) bloquea el raton (DCS.lockAllMouseInput); setShowMenu(false) lo libera.
-    --    Por eso el codigo inyectado SIEMPRE termina con setShowMenu(false).
-    --  * El modulo se borra de los globales del Hook, asi que se busca en los estados de Lua
-    --    de DCS con net.dostring_in. NO se ha podido comprobar en cual vive: se detecta al
-    --    primer uso y queda escrito en el log (lineas "radio-state-probe").
+    -- What is known from reading Scripts/UI/RadioCommandDialogPanel (read only):
+    --  * The panel is the RadioCommandDialogsPanel module, with setShowMenu(on), isVisible(),
+    --    selectMenuItem(n) (1-10 = F1..F10, 11 = previous menu, 12 = exit) and toPrevMenu().
+    --  * The menu shown is read from curDialogIt.element_.commandMenu:getItem(k):getText(),
+    --    with texts like "F5. ATC..." (submenus end in "...").
+    --  * setShowMenu(true) locks the mouse (DCS.lockAllMouseInput); setShowMenu(false) releases it.
+    --    That is why the injected code ALWAYS ends with setShowMenu(false).
+    --  * The module is removed from the Hook's globals, so it is searched for in the DCS Lua
+    --    states with net.dostring_in. It has NOT been possible to check which one it lives in: it is
+    --    detected on first use and written to the log ("radio-state-probe" lines).
     ----------------------------------------------------------------------
     local RADIO_RUNNER = [==[
 local path, mode, start, devSpec = __PATH__, "__MODE__", "__START__", __DEV__
 local p = RadioCommandDialogsPanel
-if type(p) ~= 'table' then return 'ERR|sin panel de radio en este estado' end
+if type(p) ~= 'table' then return 'ERR|no radio panel in this state' end
 
 local function slots()
   local res = {}
   local ok, cm = pcall(function() return p.curDialogIt.element_.commandMenu end)
-  if not ok or not cm then return res, 'sin commandMenu: ' .. tostring(cm) end
+  if not ok or not cm then return res, 'no commandMenu: ' .. tostring(cm) end
   for k = 1, 12 do
     local ok2, txt = pcall(function() local it = cm:getItem(k); return it and it:getText() or '' end)
     if ok2 and txt and txt ~= '' then res[k] = txt end
@@ -406,20 +406,20 @@ end
 
 local function norm(txt) return string.lower(label(txt)) end
 
--- DCS anade "..." a las entradas que abren un submenu (y ">>" si ademas tienen un dialogo abierto)
+-- DCS adds "..." to entries that open a submenu (and ">>" if they also have an open dialog)
 local function isSub(txt) return string.find(txt, '%.%.%.>*$') ~= nil end
 
--- Entradas en las que se puede entrar (submenu "..." o conversacion abierta ">>")
+-- Entries that can be entered (submenu "..." or open conversation ">>")
 local function isEnter(txt) return isSub(txt) or string.find(txt, '>>$') ~= nil end
 
--- Siempre cerrar el menu nativo al salir: libera el bloqueo de raton que pone setShowMenu(true)
+-- Always close the native menu on exit: releases the mouse lock set by setShowMenu(true)
 local function finish(msg)
   pcall(p.setShowMenu, false)
   return msg
 end
 
--- Seleccion de la radio fisica (comunicacion facil desactivada): devSpec = numero de dispositivo
--- o "autoN" (la N-esima radio del avion que acepta frecuencias VHF/UHF).
+-- Selection of the physical radio (easy communication off): devSpec = device number
+-- or "autoN" (the aircraft's Nth radio that accepts VHF/UHF frequencies).
 local devInfo = ''
 if devSpec ~= nil then
   local id = devSpec
@@ -436,14 +436,14 @@ if devSpec ~= nil then
         end
       end
     end
-    devInfo = 'candidatos=' .. table.concat(found, ',')
+    devInfo = 'candidates=' .. table.concat(found, ',')
     id = found[n]
-    if not id then return 'ERR|no encuentro la radio ' .. devSpec .. ' (' .. devInfo .. ')' end
+    if not id then return 'ERR|cannot find radio ' .. devSpec .. ' (' .. devInfo .. ')' end
   end
   local oks, err = pcall(p.setCommunicatorId, id)
   devInfo = devInfo .. ' dev=' .. tostring(id) .. ' sel=' .. tostring(oks) .. (oks and '' or (':' .. tostring(err)))
-  -- La radio que TRANSMITE se elige en el intercom de la cabina (igual que hace DCS al sintonizar
-  -- con comunicacion facil): radios independientes -> set_as_current_radio; resto -> intercom.
+  -- The radio that TRANSMITS is chosen on the cockpit intercom (just as DCS does when tuning
+  -- with easy communication): standalone radios -> set_as_current_radio; the rest -> intercom.
   local txInfo = ''
   local okc, commDev = pcall(GetDevice, id)
   if okc and commDev then
@@ -467,7 +467,7 @@ if devSpec ~= nil then
         local ok2, e2 = pcall(function() idev:set_communicator(id) end)
         txInfo = 'intercom=' .. iid .. ' set_communicator=' .. tostring(ok2) .. (ok2 and '' or (':' .. tostring(e2)))
       else
-        txInfo = 'sin intercom'
+        txInfo = 'no intercom'
       end
     end
   end
@@ -478,8 +478,8 @@ end
 
 pcall(p.setShowMenu, true)
 if start ~= 'dialog' then
-  -- Si hay una conversacion en curso (p. ej. con ATC), DCS muestra su menu en vez del principal:
-  -- volver al menu principal y a su raiz. Con start = "dialog" se respeta el menu activo.
+  -- If a conversation is in progress (e.g. with ATC), DCS shows its menu instead of the main one:
+  -- return to the main menu and its root. With start = "dialog" the active menu is kept.
   pcall(p.switchToMainMenu)
   pcall(function() p.curDialogIt.element_:setMainMenu() end)
 end
@@ -493,7 +493,7 @@ for i, step in ipairs(path) do
   if type(step) == 'number' then
     idx = step
   else
-    -- un paso puede ser un nombre o una lista de nombres alternativos (idiomas)
+    -- a step can be a name or a list of alternative names (languages)
     local names = type(step) == 'table' and step or { step }
     for _, nm in ipairs(names) do
       local want = string.lower(nm)
@@ -501,7 +501,7 @@ for i, step in ipairs(path) do
         if not idx and s[k] and norm(s[k]) == want then idx = k end
       end
       if not idx then
-        -- coincidencia parcial (p. ej. "gudauta" dentro de "[N/A] Gudauta (4.2 / 130 ... Mhz)")
+        -- partial match (e.g. "gudauta" inside "[N/A] Gudauta (4.2 / 130 ... Mhz)")
         for k = 1, 10 do
           if not idx and s[k] and string.find(norm(s[k]), want, 1, true) then idx = k end
         end
@@ -509,13 +509,13 @@ for i, step in ipairs(path) do
       if idx then break end
     end
     if not idx then
-      return finish('ERR|no encuentro "' .. (type(step) == 'table' and table.concat(step, '/') or step) .. '" en: ' .. dumpSlots(s))
+      return finish('ERR|cannot find "' .. (type(step) == 'table' and table.concat(step, '/') or step) .. '" in: ' .. dumpSlots(s))
     end
   end
-  -- En modo volcado/escaneo/lista solo se entra en submenus: nunca se ejecuta un comando
+  -- In dump/scan/list mode only submenus are entered: a command is never run
   local canEnter = s[idx] and ((mode == 'list' and isEnter(s[idx])) or isSub(s[idx]))
   if mode ~= 'run' and not canEnter then
-    return finish('ERR|"' .. tostring(step) .. '" no es un submenu (en modo ' .. mode .. ' no se ejecutan comandos)')
+    return finish('ERR|"' .. tostring(step) .. '" is not a submenu (in mode ' .. mode .. ' commands are not run)')
   end
   trail[#trail + 1] = s[idx] and label(s[idx]) or tostring(idx)
   local ok, err = pcall(p.selectMenuItem, idx)
@@ -535,8 +535,8 @@ if mode == 'list' then
 end
 
 if mode == 'scan' then
-  -- Recorre en profundidad todos los submenus (entradas que acaban en "...") y vuelve atras con
-  -- F11 tras cada uno. No pulsa comandos. Limites: profundidad 4 y 80 submenus.
+  -- Walks all the submenus in depth (entries ending in "...") and goes back with
+  -- F11 after each one. It does not press commands. Limits: depth 4 and 80 submenus.
   local lines, count, aborted = {}, 0, nil
   local function scan(prefix, depth)
     local cur, e = slots()
@@ -547,7 +547,7 @@ if mode == 'scan' then
       if aborted then return end
       if cur[k] and isSub(cur[k]) then
         count = count + 1
-        if count > 80 then aborted = 'limite de 80 submenus'; return end
+        if count > 80 then aborted = 'limit of 80 submenus'; return end
         local ok, err = pcall(p.selectMenuItem, k)
         if not ok then aborted = 'selectMenuItem(' .. k .. '): ' .. tostring(err); return end
         scan(prefix .. '/' .. label(cur[k]), depth + 1)
@@ -555,14 +555,14 @@ if mode == 'scan' then
         pcall(p.selectMenuItem, 11)
         local back = slots()
         if dumpSlots(back) ~= dumpSlots(cur) then
-          aborted = 'no pude volver atras desde ' .. label(cur[k])
+          aborted = 'could not go back from ' .. label(cur[k])
           return
         end
       end
     end
   end
-  scan(#trail > 0 and table.concat(trail, '/') or '(raiz)', 0)
-  if aborted then lines[#lines + 1] = 'ABORTADO: ' .. aborted end
+  scan(#trail > 0 and table.concat(trail, '/') or '(root)', 0)
+  if aborted then lines[#lines + 1] = 'ABORTED: ' .. aborted end
   return finish('OK|' .. table.concat(lines, ' || '))
 end
 
@@ -596,8 +596,8 @@ return finish('OK')
         return "{" .. table.concat(t, ",") .. "}"
     end
 
-    -- Busca el estado de Lua donde existe RadioCommandDialogsPanel. Solo cachea los aciertos
-    -- (el panel no existe hasta que hay una mision con unidad del jugador).
+    -- Finds the Lua state where RadioCommandDialogsPanel exists. Only caches hits
+    -- (the panel does not exist until there is a mission with a player unit).
     detectRadioState = function()
         if radioState then
             return radioState
@@ -605,7 +605,7 @@ return finish('OK')
 
         if type(RadioCommandDialogsPanel) == "table" then
             radioState = "local"
-            log("radio-state-probe: el panel esta en el entorno del Hook")
+            log("radio-state-probe: the panel is in the Hook environment")
             return radioState
         end
 
@@ -620,27 +620,27 @@ return finish('OK')
         end
 
         if radioState then
-            log("radio-state-probe: elegido '" .. radioState .. "'")
+            log("radio-state-probe: chosen '" .. radioState .. "'")
         end
         return radioState
     end
 
-    -- mode: "run" (seguir la ruta y pulsar el comando), "dump" (leer los textos del menu al que
-    -- lleva la ruta) o "scan" (leer todo el arbol de submenus desde ahi). start: "main" (por
-    -- defecto, menu principal) o "dialog" (el menu activo, p. ej. una conversacion con ATC).
-    -- Devuelve true + detalle, o false + motivo.
+    -- mode: "run" (follow the path and press the command), "dump" (read the texts of the menu the
+    -- path leads to) or "scan" (read the whole submenu tree from there). start: "main" (default,
+    -- main menu) or "dialog" (the active menu, e.g. a conversation with ATC).
+    -- Returns true + detail, or false + reason.
     local function runRadio(mode, path, start, device)
         if not inMission then
-            return false, "no hay mision cargada"
+            return false, "no mission loaded"
         end
 
         local st = detectRadioState()
         if not st then
-            return false, "menu de radio no accesible (ver log)"
+            return false, "radio menu not accessible (see log)"
         end
 
         local body = RADIO_RUNNER
-        -- La ruta (texto del usuario) se sustituye la ultima, para que no pueda alterar los demas marcadores
+        -- The path (user text) is substituted last, so that it cannot alter the other markers
         body = (string.gsub(body, "__MODE__", function() return mode end))
         body = (string.gsub(body, "__START__", function() return start == "dialog" and "dialog" or "main" end))
         body = (string.gsub(body, "__DEV__", function() return device ~= nil and luaLiteral(device) or "nil" end))
@@ -650,7 +650,7 @@ return finish('OK')
         if st == "local" then
             local f, err = loadstring(body)
             if not f then
-                return false, "error interno: " .. tostring(err)
+                return false, "internal error: " .. tostring(err)
             end
             local ok, r = pcall(f)
             res, success = r, ok
@@ -672,8 +672,8 @@ return finish('OK')
         return false, res
     end
 
-    -- Radios fisicas del avion (para trabajar con comunicacion facil DESACTIVADA).
-    -- info: lista los dispositivos con frecuencia. tune: sintoniza un dispositivo y lo selecciona.
+    -- Physical radios of the aircraft (for working with easy communication OFF).
+    -- info: lists the devices with a frequency. tune: tunes a device and selects it.
     local RADIO_DEV = [==[
 local mode, devId, freqHz = "__MODE__", __DEV__, __FREQ__
 local p = RadioCommandDialogsPanel
@@ -686,25 +686,25 @@ if mode == 'info' then
       if okf and type(f) == 'number' then
         local lo, hi = '', ''
         pcall(function() lo = tostring(d:is_frequency_in_range(30000000)) .. '/' .. tostring(d:is_frequency_in_range(130000000)) .. '/' .. tostring(d:is_frequency_in_range(250000000)) end)
-        out[#out + 1] = 'dev ' .. i .. ' freq=' .. f .. ' en_rango(30/130/250MHz)=' .. lo
+        out[#out + 1] = 'dev ' .. i .. ' freq=' .. f .. ' in_range(30/130/250MHz)=' .. lo
       end
     end
   end
   local okc, cur = pcall(p.getCommunicatorId)
-  return 'OK|comunicador_actual=' .. tostring(okc and cur or 'n/d') .. ' || ' .. table.concat(out, ' || ')
+  return 'OK|current_communicator=' .. tostring(okc and cur or 'n/d') .. ' || ' .. table.concat(out, ' || ')
 end
 local okd, d = pcall(GetDevice, devId)
-if not okd or not d then return 'ERR|no existe el dispositivo ' .. tostring(devId) end
-if not d:is_frequency_in_range(freqHz) then return 'ERR|frecuencia fuera de rango para el dispositivo ' .. devId end
+if not okd or not d then return 'ERR|device does not exist: ' .. tostring(devId) end
+if not d:is_frequency_in_range(freqHz) then return 'ERR|frequency out of range for device ' .. devId end
 d:set_frequency(freqHz)
 local oks, err = pcall(p.setCommunicatorId, devId)
-return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostring(oks) .. ')'
+return 'OK|tuned ' .. devId .. ' a ' .. freqHz .. ' (selection=' .. tostring(oks) .. ')'
 ]==]
 
     local function runRadioDev(mode, dev, freqHz)
-        if not inMission then return false, "no hay mision cargada" end
+        if not inMission then return false, "no mission loaded" end
         local st = detectRadioState()
-        if not st then return false, "menu de radio no accesible (ver log)" end
+        if not st then return false, "radio menu not accessible (see log)" end
         local body = RADIO_DEV
         body = (string.gsub(body, "__MODE__", function() return mode end))
         body = (string.gsub(body, "__DEV__", function() return tostring(tonumber(dev) or -1) end))
@@ -712,7 +712,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         local res, success
         if st == "local" then
             local f, err = loadstring(body)
-            if not f then return false, "error interno: " .. tostring(err) end
+            if not f then return false, "internal error: " .. tostring(err) end
             local ok, r = pcall(f)
             res, success = r, ok
         else
@@ -726,14 +726,14 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return false, res
     end
 
-    -- Devuelve true si la accion se completo (y la rueda puede cerrarse). Si no se completa,
-    -- la rueda sigue abierta y la barra de titulo explica por que.
+    -- Returns true if the action completed (and the wheel can close). If it does not complete,
+    -- the wheel stays open and the title bar explains why.
     local function runAction(a, item)
         if a.type == "joy_learn" then
-            if not joy then setStatus("Boton de joystick no disponible (ver log)"); return false end
+            if not joy then setStatus("Joystick button not available (see log)"); return false end
             local ok, err = joy.startLearn(DCS.getRealTime(), 12)
             if ok then
-                setStatus("Pulsa ahora un boton del joystick (12 s)")
+                setStatus("Press a joystick button now (12 s)")
             else
                 setStatus("Joystick: " .. tostring(err))
             end
@@ -741,7 +741,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         end
         if a.type == "joy_clear" then
             if joy then joy.clear() end
-            setStatus("Boton de joystick borrado")
+            setStatus("Joystick button cleared")
             return false
         end
         if a.type == "radio_info" or a.type == "radio_tune" then
@@ -751,10 +751,10 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 log("RADIO-INFO: ok=" .. tostring(ok) .. "\r\n" .. (string.gsub(tostring(detail), " || ", "\r\n")))
             else
                 ok, detail = runRadioDev("tune", a.device, (tonumber(a.freq) or 0) * 1000000)
-                log("radio_tune [" .. tostring(a.device) .. " @ " .. tostring(a.freq) .. "] ok=" .. tostring(ok) .. " detalle=" .. tostring(detail))
+                log("radio_tune [" .. tostring(a.device) .. " @ " .. tostring(a.freq) .. "] ok=" .. tostring(ok) .. " detail=" .. tostring(detail))
             end
             if ok then
-                setStatus(a.type == "radio_info" and "Info radios en el log" or nil)
+                setStatus(a.type == "radio_info" and "Radio info is in the log" or nil)
                 return a.type == "radio_tune"
             end
             setStatus("Radio: " .. string.sub(string.gsub(tostring(detail), "%s+", " "), 1, 70))
@@ -766,7 +766,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 setStatus(nil)
                 return true
             end
-            log("mission_lua FALLO: " .. tostring(detail))
+            log("mission_lua FAILED: " .. tostring(detail))
             local short = string.sub(string.gsub(tostring(detail), "%s+", " "), 1, 70)
             setStatus("Error: " .. short)
             return false
@@ -779,13 +779,13 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 log("RADIO-DUMP: " .. tostring(detail))
             else
                 log("radio_item [" .. pathText(a.path) .. "] ok=" .. tostring(ok)
-                    .. " detalle=" .. tostring(detail))
+                    .. " detail=" .. tostring(detail))
             end
 
             if ok then
                 if mode ~= "run" then
-                    setStatus(mode == "scan" and "Escaneo en el log" or "Volcado en el log")
-                    return false -- la rueda sigue abierta para ver el aviso
+                    setStatus(mode == "scan" and "Scan is in the log" or "Dump is in the log")
+                    return false -- the wheel stays open so the notice can be seen
                 end
                 setStatus(nil)
                 return true
@@ -796,13 +796,13 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             return false
         end
 
-        log("Tipo de accion desconocido: " .. tostring(a.type))
-        setStatus("Accion desconocida")
+        log("Unknown action type: " .. tostring(a.type))
+        setStatus("Unknown action")
         return false
     end
 
     ----------------------------------------------------------------------
-    -- Navegacion y dibujo
+    -- Navigation and drawing
     ----------------------------------------------------------------------
     local function currentNode()
         return stack[#stack]
@@ -810,11 +810,11 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
 
     local hide
 
-    local hoverSector = nil -- sector bajo el raton en el estilo de cuñas (0 = centro)
+    local hoverSector = nil -- sector under the mouse in the wedge style (0 = center)
 
-    -- Marca de la mirada (spec 002): un punto que marca hacia donde apunta la cabeza y, fuera de la
-    -- zona muerta, una linea del centro al punto. dxgui no dibuja lineas: es una hilera de puntitos.
-    -- Solo es dibujo: no decide que cuña se resalta ni se clica (eso es el puntero).
+    -- Gaze mark (spec 002): a dot that marks where the head is pointing and, outside the
+    -- dead zone, a line from the center to the dot. dxgui does not draw lines: it is a row of small dots.
+    -- It is only drawing: it does not decide which wedge is highlighted or clicked (that is the pointer).
     local function hideMark()
         local mk = wedge and wedge.mark
         if not mk then return end
@@ -860,7 +860,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
 
         if wedge then
             wedge.title:setText(title)
-            -- color: el del propio sector, o el del ultimo nodo con color de la pila
+            -- color: the sector's own, or that of the last node in the stack with a color
             local base = "blue"
             for _, n in ipairs(stack) do
                 if n.color and THEME_OK[n.color] then base = n.color end
@@ -875,7 +875,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 local text = ""
                 if item then
                     text = tostring(item.label)
-                    if item.items or item.radio then text = text .. " \194\187" end -- indica submenu
+                    if item.items or item.radio then text = text .. " \194\187" end -- indicates a submenu
                 end
                 wedge.label[i]:setText(text)
                 wedge.normal[i]:setOpacity(item and 1 or 0.3)
@@ -884,7 +884,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 wedge.centerNormal:setSkin(wedge.skin[base].center)
                 wedge.curCenter = base
             end
-            -- centro: radio activa + frecuencia sintonizada; si no, atras / cerrar
+            -- center: active radio + tuned frequency; otherwise, back / close
             local cx0, cy0 = math.floor(WEDGE_S / 2 - 46), WEDGE_STRIP + WEDGE_S / 2
             local badge = node.badge
             if badge then
@@ -898,7 +898,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                     wedge.subCur = want
                 end
             else
-                wedge.centerLabel:setText(#stack > 1 and "< Atras" or "Cerrar")
+                wedge.centerLabel:setText(#stack > 1 and "< Back" or "Close")
                 wedge.centerLabel:setBounds(cx0, math.floor(cy0 - 14), 92, 28)
                 wedge.centerSub:setText("")
             end
@@ -915,7 +915,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
     end
 
     ----------------------------------------------------------------------
-    -- Nodos dinamicos: reflejan en la rueda el menu nativo de una radio
+    -- Dynamic nodes: mirror a radio's native menu on the wheel
     ----------------------------------------------------------------------
     local function cleanLabel(txt)
         txt = string.gsub(txt, "^F%d+%.%s*", "")
@@ -933,7 +933,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return txt
     end
 
-    -- "[N/A] Gudauta (130 Mhz AM)>>" -> "Gudauta 130"  (nombre corto + frecuencia)
+    -- "[N/A] Gudauta (130 Mhz AM)>>" -> "Gudauta 130"  (short name + frequency)
     local function displayLabel(text)
         local clean = cleanLabel(text)
         clean = string.gsub(clean, "^%[N/A%]%s*", "")
@@ -954,7 +954,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return t
     end
 
-    -- entries = { {idx=, text=}, ... } -> items de la rueda (maximo 8 por pagina; "Mas..." enlaza la siguiente)
+    -- entries = { {idx=, text=}, ... } -> wheel items (at most 8 per page; "More..." links to the next one)
     local function buildPage(entries, from, device, basePath, badgeName)
         local items = {}
         local remaining = #entries - from + 1
@@ -972,7 +972,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             end
         end
         if remaining > 8 then
-            items[#items + 1] = { label = "Mas...", items = buildPage(entries, from + 7, device, basePath, badgeName) }
+            items[#items + 1] = { label = "More...", items = buildPage(entries, from + 7, device, basePath, badgeName) }
         end
         return items
     end
@@ -981,7 +981,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         local r = item.radio
         local ok, detail = runRadio("list", r.path or {}, "main", r.device)
         if not ok then
-            log("lista radio [" .. tostring(item.label) .. "] FALLO: " .. tostring(detail))
+            log("radio list [" .. tostring(item.label) .. "] FAILED: " .. tostring(detail))
             setStatus("Radio: " .. string.sub(string.gsub(tostring(detail), "%s+", " "), 1, 70))
             return
         end
@@ -993,8 +993,8 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             local k, text = string.match(line, "^(%d+)\t(.*)$")
             if k then entries[#entries + 1] = { idx = tonumber(k), text = text } end
         end
-        log("LISTA radio [" .. tostring(item.label) .. "] " .. info .. " entradas=" .. #entries)
-        -- Estaciones que esta radio no puede alcanzar ("[N/A]"): se ocultan salvo hideUnavailable = false
+        log("RADIO LIST [" .. tostring(item.label) .. "] " .. info .. " entries=" .. #entries)
+        -- Stations this radio cannot reach ("[N/A]"): hidden unless hideUnavailable = false
         local hidden = 0
         if config.hideUnavailable ~= false then
             local kept = {}
@@ -1008,9 +1008,9 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             entries = kept
         end
         if hidden > 0 then
-            log("LISTA radio [" .. tostring(item.label) .. "] ocultas " .. hidden .. " estaciones [N/A]")
+            log("RADIO LIST [" .. tostring(item.label) .. "] hid " .. hidden .. " [N/A] stations")
         end
-        -- COM1/COM2: "Personal de tierra" vive en GROUND CREW, no se repite aqui
+        -- COM1/COM2: "Ground crew" lives in GROUND CREW, it is not repeated here
         if r.device ~= nil and #(r.path or {}) == 0 and config.hideGroundCrewInRadios ~= false then
             local kept, gc = {}, 0
             for _, e in ipairs(entries) do
@@ -1022,11 +1022,11 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 end
             end
             entries = kept
-            if gc > 0 then log("LISTA radio [" .. tostring(item.label) .. "] ocultado ground crew: " .. gc) end
+            if gc > 0 then log("RADIO LIST [" .. tostring(item.label) .. "] hid ground crew: " .. gc) end
         end
         if #entries == 0 then
-            setStatus(hidden > 0 and "Ninguna estacion alcanzable con esta radio"
-                or "Sin opciones disponibles")
+            setStatus(hidden > 0 and "No station reachable with this radio"
+                or "No options available")
             return
         end
         local badgeName = r.badgeName or (r.device ~= nil and cleanLabel(item.label) or nil)
@@ -1038,13 +1038,13 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         table.insert(stack, node)
         if pointer then pointer.reset() end
         statusMsg = nil
-        -- Aviso: con la comunicacion facil desactivada el mensaje sale por la frecuencia SINTONIZADA
+        -- Notice: with easy communication off, the message goes out on the TUNED frequency
         local tunedHz = tonumber(string.match(info, "freqHz=(%d+)"))
         if r.freq and tunedHz then
             local tunedMhz = tunedHz / 1000000
-            log(string.format("FRECUENCIA radio dev=%s sintonizada=%.3f estacion=%.3f", tostring(r.device), tunedMhz, r.freq))
+            log(string.format("FREQUENCY radio dev=%s tuned=%.3f station=%.3f", tostring(r.device), tunedMhz, r.freq))
             if math.abs(tunedMhz - r.freq) > 0.006 then
-                statusMsg = string.format("OJO: radio en %.3f, estacion en %.3f", tunedMhz, r.freq)
+                statusMsg = string.format("CAUTION: radio on %.3f, station on %.3f", tunedMhz, r.freq)
                 if node.badge then node.badge.warn = true end
             end
         end
@@ -1074,7 +1074,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
     end
 
     local function onCenter()
-        log("CLICK centro (" .. (#stack > 1 and "atras" or "cerrar") .. ")")
+        log("CLICK center (" .. (#stack > 1 and "back" or "close") .. ")")
         if #stack > 1 then
             table.remove(stack)
             if pointer then pointer.reset() end
@@ -1086,7 +1086,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
     end
 
     ----------------------------------------------------------------------
-    -- Estilo de cuñas: imagenes (img\\*.png) + deteccion de sector por angulo
+    -- Wedge style: images (img\\*.png) + sector detection by angle
     ----------------------------------------------------------------------
     local function deepCopy(t)
         if type(t) ~= "table" then return t end
@@ -1095,7 +1095,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return c
     end
 
-    -- Skin de Static: parte de la skin por defecto de DCS y le pone imagen y/o estilo de texto
+    -- Static skin: starts from the default DCS skin and adds an image and/or text style
     local function staticSkin(file, textColor, fontSize, wrap)
         local base
         local okb, sk = pcall(function() return Skin.getSkin("staticSkin") end)
@@ -1126,12 +1126,12 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return base
     end
 
-    -- Sector (1-8, 0 = centro, nil = fuera) bajo el punto (x, y) en coordenadas de la ventana
-    local winX, winY = 0, 0 -- posicion de la ventana en pantalla (la fija centerWindow)
+    -- Sector (1-8, 0 = center, nil = outside) under the point (x, y) in window coordinates
+    local winX, winY = 0, 0 -- position of the window on screen (set by centerWindow)
 
     local function sectorAt(x, y)
-        -- DCS entrega el raton en coordenadas de PANTALLA; si ya vienen locales (x,y dentro de la
-        -- ventana) se usan tal cual.
+        -- DCS delivers the mouse in SCREEN coordinates; if they are already local (x,y inside the
+        -- window) they are used as they are.
         if x > winW or y > winH then
             x, y = x - winX, y - winY
         end
@@ -1140,12 +1140,12 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         local r = math.sqrt(dx * dx + dy * dy)
         if r <= WEDGE_R_IN - 4 then return 0 end
         if r > WEDGE_S / 2 then return nil end
-        local deg = math.deg(math.atan2(dx, -dy)) -- 0 = arriba, sentido horario
+        local deg = math.deg(math.atan2(dx, -dy)) -- 0 = up, clockwise
         deg = (deg + 22.5) % 360
         return math.floor(deg / 45) + 1
     end
 
-    -- El cursor cambio de sector: se lo dice al puntero (que decide que se resalta) y repinta.
+    -- The cursor changed sector: tells the pointer (which decides what is highlighted) and redraws.
     local function setMouseSector(sec)
         if pointer then
             pointer.mouse(sec)
@@ -1183,8 +1183,8 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         w.centerNormal = mk(w.skin.blue.center, 0, WEDGE_STRIP, WEDGE_S, WEDGE_S)
         w.centerHover = mk(staticSkin(dir .. "center_h.png"), 0, WEDGE_STRIP, WEDGE_S, WEDGE_S)
         w.centerHover:setVisible(false)
-        -- marca de la mirada: encima de las cuñas y del centro, debajo de los textos (que se crean despues).
-        -- Primero los puntitos de la linea y, encima, el punto.
+        -- gaze mark: above the wedges and the center, below the texts (which are created later).
+        -- First the small dots of the line and, on top, the dot.
         w.mark = { seg = {}, shown = 0 }
         local segSkin = staticSkin(dir .. "gaze_seg.png")
         for i = 1, MARK_SEGS do
@@ -1208,20 +1208,20 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         w.subCur = "ok"
         w.title = mk(staticSkin(nil, "0xe8eef7ff", 12, false), 0, 0, WEDGE_S, WEDGE_STRIP)
 
-        -- capa transparente encima de todo: recibe el raton y calcula el sector
+        -- transparent layer on top of everything: receives the mouse and works out the sector
         local hit = mk(staticSkin(nil), 0, 0, WEDGE_S, WEDGE_S + WEDGE_STRIP)
         local logged = 0
         hit:addMouseMoveCallback(function(self, x, y)
             if logged < 4 then
                 logged = logged + 1
-                log(string.format("WEDGE raton move x=%s y=%s -> sector %s", tostring(x), tostring(y), tostring(sectorAt(x, y))))
+                log(string.format("WEDGE mouse move x=%s y=%s -> sector %s", tostring(x), tostring(y), tostring(sectorAt(x, y))))
             end
             setMouseSector(sectorAt(x, y))
         end)
         hit:addMouseLeaveCallback(function() setMouseSector(nil) end)
         hit:addMouseUpCallback(function(self, x, y)
             local sec = sectorAt(x, y)
-            log(string.format("WEDGE raton up x=%s y=%s -> sector %s", tostring(x), tostring(y), tostring(sec)))
+            log(string.format("WEDGE mouse up x=%s y=%s -> sector %s", tostring(x), tostring(y), tostring(sec)))
             if sec == 0 then
                 onCenter()
             elseif sec then
@@ -1248,7 +1248,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         )
     end
 
-    -- Ajusta tamaño, skin de la ventana y widgets de la rueda
+    -- Adjusts size, window skin and wheel widgets
     local function applyStyle()
         if not window or not wedge then return end
         for i = 1, 8 do
@@ -1265,7 +1265,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         winW, winH = currentSize()
         centerWindow()
         pcall(function() window:setTitleHeight(0) end)
-        window:setSkin(windowSkinHidden) -- ventana sin marco ni fondo: solo se ven las cuñas
+        window:setSkin(windowSkinHidden) -- window without frame or background: only the wedges are visible
         panel:setBounds(0, 0, winW, winH)
         render()
     end
@@ -1278,16 +1278,16 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         headSel = { ref = nil, dy = 0, dp = 0, lastT = 0 }
         statusMsg = nil
         if not wedge then
-            log("No se puede abrir: la rueda no se creo (ver ERROR arriba)")
+            log("Cannot open: the wheel was not created (see ERROR above)")
             return
         end
         window:setVisible(true)
         panel:setVisible(true)
         window:setHasCursor(true)
-        -- puntero nuevo en cada apertura: no queda nada resaltado de la anterior (una pulsacion corta lo clicaria)
+        -- new pointer on every opening: nothing stays highlighted from the last one (a short press would click it)
         pointer = PointerMod and PointerMod.new({
             deadzone = config.headDeadzone,
-            centerAlways = function() return #stack > 1 end, -- en un submenu, mirar al centro = atras
+            centerAlways = function() return #stack > 1 end, -- in a submenu, looking at the center = back
             hasItem = function(sec)
                 local items = currentNode().items
                 return items ~= nil and items[sec] ~= nil
@@ -1295,21 +1295,21 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         }) or nil
         applyStyle()
         updateHover(nil)
-        hideMark() -- el punto aparece con la primera muestra de la cabeza
+        hideMark() -- the dot appears with the first head sample
         isHidden = false
 
         if config.runProbe and not probeDone then
             probeDone = true
             local ok, err = pcall(runProbe)
             if not ok then
-                log("Error en la sonda: " .. tostring(err))
+                log("Error in the probe: " .. tostring(err))
             end
         end
     end
 
     hide = function()
-        -- No se puede ocultar la ventana sin destruirla (igual que en dcs-scratchpad),
-        -- asi que se cambia a una skin invisible y se quita el cursor.
+        -- The window cannot be hidden without destroying it (same as in dcs-scratchpad),
+        -- so it is switched to an invisible skin and the cursor is removed.
         window:setSkin(windowSkinHidden)
         panel:setVisible(false)
         hideMark()
@@ -1317,9 +1317,9 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         isHidden = true
     end
 
-    -- Mirada: la orientacion de la camara (relativa al avion, para que las maniobras no cuenten) se
-    -- compara con la que tenia al abrir la rueda y se le pasa al puntero, que resalta la cuña (o el
-    -- centro). La mirada SOLO resalta: la cuña se ejecuta con el boton (o el raton), nunca por tiempo.
+    -- Gaze: the camera orientation (relative to the aircraft, so that maneuvers do not count) is
+    -- compared with the one it had when the wheel opened and passed to the pointer, which highlights the wedge (or the
+    -- center). The gaze ONLY highlights: the wedge is run with the button (or the mouse), never by time.
     local function headAngles()
         if type(Export) ~= "table" or type(Export.LoGetCameraPosition) ~= "function" then return nil end
         local ok, cam = pcall(Export.LoGetCameraPosition)
@@ -1336,10 +1336,10 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         return wrap180(yaw), pitch
     end
 
-    local HEAD_TAU = 0.12 -- s: constante de tiempo del suavizado (la cabeza tiembla unos grados)
+    local HEAD_TAU = 0.12 -- s: smoothing time constant (the head shakes by a few degrees)
 
-    -- Se llama en cada frame con la rueda abierta. El suavizado depende del tiempo transcurrido,
-    -- no del numero de frames, para que se comporte igual a cualquier FPS.
+    -- Called every frame while the wheel is open. The smoothing depends on the time elapsed,
+    -- not on the number of frames, so that it behaves the same at any FPS.
     local function headTick()
         local t = nowSeconds()
         local yaw, pitch = headAngles()
@@ -1347,7 +1347,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         if not headSel.ref then
             headSel.ref = { yaw = yaw, pitch = pitch }
             headSel.lastT = t
-            log(string.format("HEADSEL: referencia yaw=%.1f pitch=%.1f", yaw, pitch))
+            log(string.format("HEADSEL: reference yaw=%.1f pitch=%.1f", yaw, pitch))
             updateMark(0, 0)
             return
         end
@@ -1383,9 +1383,9 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         local okw, wres = pcall(buildWedges, panel)
         if okw then
             wedge = wres
-            log("Rueda de cuñas lista")
+            log("Wedge wheel ready")
         else
-            log("ERROR creando la rueda de cuñas: " .. tostring(wres))
+            log("ERROR creating the wedge wheel: " .. tostring(wres))
             wedge = nil
         end
 
@@ -1400,7 +1400,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         if okp and PM then
             PointerMod = PM
         else
-            log("No se pudo cargar Pointer.lua (el cursor resaltara sin puntero): " .. tostring(PM))
+            log("Could not load Pointer.lua (the cursor will highlight without a pointer): " .. tostring(PM))
         end
 
         if config.headMark ~= false then
@@ -1411,7 +1411,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 GazeMarkMod = GM
                 gazeMark = GM.new({ scale = config.headMarkScale, deadzone = config.headDeadzone, radius = WEDGE_R_OUT })
             else
-                log("No se pudo cargar GazeMark.lua (sin punto ni linea de la mirada): " .. tostring(GM))
+                log("Could not load GazeMark.lua (no gaze dot or line): " .. tostring(GM))
             end
         end
 
@@ -1423,7 +1423,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
                 joy = J.new({ log = log, savePath = lfs.writedir() .. "Config/RadialCommsJoystick.lua" })
                 joy.load()
             else
-                log("JOY: no se pudo cargar JoyButton.lua: " .. tostring(J))
+                log("JOY: could not load JoyButton.lua: " .. tostring(J))
             end
 
             local okg, G = pcall(function()
@@ -1432,18 +1432,18 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             if okg and G then
                 gesture = G.new({ longSec = config.longPressSeconds })
             else
-                log("JOY: no se pudo cargar Gesture.lua (el boton solo abrira/cerrara): " .. tostring(G))
+                log("JOY: could not load Gesture.lua (the button will only open/close): " .. tostring(G))
             end
         end
 
         centerWindow()
         window:setVisible(true)
         hide()
-        log("Ventana creada. Hotkey: " .. tostring(config.hotkey))
+        log("Window created. Hotkey: " .. tostring(config.hotkey))
     end
 
-    -- Resultado del gesto del boton: "toggle" abre/cierra la rueda (la misma funcion que el atajo de
-    -- teclado) y "click" ejecuta lo resaltado (0 = centro: atras o cerrar; 1-8 = cuña; nada = no hace nada).
+    -- Result of the button gesture: "toggle" opens/closes the wheel (the same function as the keyboard
+    -- shortcut) and "click" runs what is highlighted (0 = center: back or close; 1-8 = wedge; nothing = does nothing).
     local function handleGesture(act)
         if act == "toggle" then
             if toggleWheel then toggleWheel() end
@@ -1458,15 +1458,15 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
     end
 
     ----------------------------------------------------------------------
-    -- Callbacks expuestos al Hook
+    -- Callbacks exposed to the Hook
     ----------------------------------------------------------------------
     function M.onFrame()
         if window == nil then
             local ok, err = pcall(createWindow)
             if not ok then
-                log("ERROR creando la ventana: " .. tostring(err))
-                net.log("[RadialComms] Error creando la ventana: " .. tostring(err))
-                -- evita reintentar cada frame
+                log("ERROR creating the window: " .. tostring(err))
+                net.log("[RadialComms] Error creating the window: " .. tostring(err))
+                -- avoids retrying every frame
                 window = false
             end
         end
@@ -1475,21 +1475,21 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
             local now = DCS.getRealTime()
             local okp, errp = pcall(function()
                 joy.poll(now,
-                    function(t) -- boton pulsado
+                    function(t) -- button pressed
                         if gesture then gesture.down(t) elseif toggleWheel then toggleWheel() end
                     end,
                     function(dev, btn)
-                        log("JOY: asignado " .. dev .. " / " .. btn)
-                        setStatus("Boton asignado: " .. btn)
+                        log("JOY: assigned " .. dev .. " / " .. btn)
+                        setStatus("Button assigned: " .. btn)
                     end,
-                    function() setStatus("Sin pulsacion: no se asigno ningun boton") end,
-                    function(t) -- boton soltado
+                    function() setStatus("No press: no button was assigned") end,
+                    function(t) -- button released
                         if gesture then handleGesture(gesture.up(t, not isHidden)) end
                     end)
                 if gesture then handleGesture(gesture.tick(now)) end
             end)
             if not okp then
-                log("JOY: error en poll (desactivado): " .. tostring(errp))
+                log("JOY: error in poll (disabled): " .. tostring(errp))
                 joy = nil
             end
         end
@@ -1497,7 +1497,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         if window and not isHidden and config.headSelect then
             local ok, err = pcall(headTick)
             if not ok then
-                log("Error en la seleccion con la cabeza (desactivada): " .. tostring(err))
+                log("Error in head selection (disabled): " .. tostring(err))
                 config.headSelect = false
             end
         end
@@ -1505,7 +1505,7 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         if window and not isHidden and config.headProbe then
             local ok, err = pcall(sampleHead)
             if not ok then
-                log("Error en la sonda de cabeza (desactivada): " .. tostring(err))
+                log("Error in the head probe (disabled): " .. tostring(err))
                 config.headProbe = false
             end
         end
@@ -1513,10 +1513,10 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
 
     function M.onMissionLoadEnd()
         inMission = true
-        radioState = nil -- el panel de radio se recrea con cada mision: volver a detectarlo
+        radioState = nil -- the radio panel is recreated with each mission: detect it again
         if joy then pcall(joy.reassert) end
         if gesture then gesture.reset() end
-        log("Mision cargada")
+        log("Mission loaded")
     end
 
     function M.onSimulationStop()
@@ -1526,13 +1526,13 @@ return 'OK|sintonizado ' .. devId .. ' a ' .. freqHz .. ' (seleccion=' .. tostri
         if window then
             hide()
         end
-        log("Simulacion detenida")
+        log("Simulation stopped")
     end
 
-    log("RadialComms v0.11.1 iniciado")
+    log("RadialComms v0.11.1 started")
 end
 
--- Si DCS llama antes de start(), los callbacks no hacen nada.
+-- If DCS calls before start(), the callbacks do nothing.
 function M.onFrame() end
 function M.onMissionLoadEnd() end
 function M.onSimulationStop() end

@@ -1,21 +1,21 @@
--- RadialComms - gesto de un solo boton (spec 001-Botones)
+-- RadialComms - single-button gesture (spec 001-Botones)
 --
--- Distingue pulsacion LARGA (abre/cierra la rueda) y CORTA (clic sobre lo resaltado) de un boton.
--- Modulo PURO: no usa DCS ni reloj propio; el tiempo (en segundos) entra siempre como parametro,
--- para poder probarlo fuera del juego.
+-- Tells a LONG press (opens/closes the wheel) from a SHORT one (clicks what is highlighted) on one button.
+-- PURE module: uses neither DCS nor its own clock; time (in seconds) always comes in as a parameter,
+-- so it can be tested outside the game.
 --
 --   local g = Gesture.new({ longSec = 1.0 })
---   g.down(t)                 -- el boton se pulsa
---   g.tick(t)                 -- cada frame; devuelve "toggle" al cumplirse el umbral (sin soltar)
---   g.up(t, ruedaAbierta)     -- el boton se suelta; devuelve "click", "toggle" o nil
---   g.reset()                 -- descarta la pulsacion en curso (cambio de mision/avion)
+--   g.down(t)                 -- the button is pressed
+--   g.tick(t)                 -- every frame; returns "toggle" when the threshold is reached (without releasing)
+--   g.up(t, wheelOpen)        -- the button is released; returns "click", "toggle" or nil
+--   g.reset()                 -- discards the press in progress (mission/aircraft change)
 
 local G = {}
 
-local DEFAULT_LONG = 1.0 -- umbral de pulsacion larga por defecto (s)
-local DEFAULT_MIN = 0.05 -- por debajo de esto se descarta como ruido del boton (s)
+local DEFAULT_LONG = 1.0 -- default long press threshold (s)
+local DEFAULT_MIN = 0.05 -- anything below this is discarded as button noise (s)
 
--- numero positivo y finito, o el valor por defecto
+-- positive finite number, or the default value
 local function positive(v, default)
     if type(v) == "number" and v > 0 and v == v and v < math.huge then
         return v
@@ -29,11 +29,11 @@ function G.new(opts)
     local minSec = positive(opts.minSec, DEFAULT_MIN)
 
     local self = {}
-    local downT = nil   -- instante en que se pulso, o nil si no hay pulsacion en curso
-    local fired = false -- la pulsacion larga ya se disparo
+    local downT = nil   -- moment it was pressed, or nil if no press is in progress
+    local fired = false -- the long press has already fired
 
     function self.down(t)
-        -- una pulsacion nueva sustituye a otra perdida (p. ej. si no llego el 'soltar')
+        -- a new press replaces a lost one (e.g. if the 'release' never arrived)
         downT = t
         fired = false
     end
@@ -55,13 +55,13 @@ function G.new(opts)
         downT, fired = nil, false
 
         if wasFired then
-            return nil          -- la larga ya actuo: soltar no hace clic
+            return nil          -- the long press already acted: releasing does not click
         end
         if dur >= longSec then
-            return "toggle"     -- suelta justo en el umbral, sin tick previo: cuenta como larga
+            return "toggle"     -- released right at the threshold, with no tick before: counts as long
         end
         if dur < minSec then
-            return nil          -- ruido del boton
+            return nil          -- button noise
         end
         if wheelOpen then
             return "click"

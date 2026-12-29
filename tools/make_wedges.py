@@ -1,4 +1,4 @@
-"""Genera las imagenes de la rueda de cuñas (Scripts/RadialComms/img). Uso: python3 make_wedges.py <carpeta_salida>"""
+"""Generates the images of the wedge wheel (Scripts/RadialComms/img). Usage: python3 make_wedges.py <output_folder>"""
 import sys, math, os
 from PIL import Image, ImageDraw
 
@@ -8,7 +8,7 @@ S, SS = 440, 4
 C = S / 2
 R_OUT, R_IN, GAP = 204, 64, 3.0
 
-# tema: (relleno RGBA, contorno RGBA)
+# theme: (RGBA fill, RGBA outline)
 THEMES = {
     "blue":   ((14, 24, 40, 208),  (110, 165, 220, 215)),
     "green":  ((14, 36, 28, 208),  (100, 200, 140, 215)),
@@ -57,7 +57,7 @@ for i in range(1, 9):
 save(center(HOVER[0], HOVER[1], 2.2), "center_h.png")
 
 def dot(size, white_r, lw):
-    """Punto blanco con borde oscuro fino (marca de la mirada), fondo transparente."""
+    """White dot with a thin dark border (gaze mark), transparent background."""
     im = Image.new("RGBA", (size * SS * 2, size * SS * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     c, k = size * SS, SS * 2
@@ -66,6 +66,6 @@ def dot(size, white_r, lw):
     d.ellipse([c - r, c - r, c + r, c + r], fill=(255, 255, 255, 255))
     return im.resize((size, size), Image.LANCZOS)
 
-save(dot(16, 5.5, 1.5), "gaze_dot.png")   # punto de la mirada
-save(dot(6, 1.8, 0.9), "gaze_seg.png")    # puntito de la linea
-print(len(os.listdir(OUT)), "imagenes,", sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, "KB")
+save(dot(16, 5.5, 1.5), "gaze_dot.png")   # gaze dot
+save(dot(6, 1.8, 0.9), "gaze_seg.png")    # small dot of the line
+print(len(os.listdir(OUT)), "images,", sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, "KB")
